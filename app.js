@@ -84,6 +84,7 @@ function renderNavigation() {
 function render() {
   for(const url of mediaUrls.values())URL.revokeObjectURL(url);mediaUrls.clear();
   route=routeFromHash();renderNavigation();
+  document.title=route.profile?`${route.profile.name} · ${sectionInfo[route.section].label} | Social Media SMW`:'Sistema Social Media SMW';
   $('#breadcrumb').textContent=route.profile?`${route.profile.network} · ${route.profile.name}`:({inicio:'Visão geral',backup:'Dados e backup',checklist:'Checklist diário',notices:'Avisos e lembretes',tasks:'Tarefas do mês'}[route.page]);
   $('#main').innerHTML=route.page==='inicio'?homeView():route.page==='profile'?profileView():route.page==='backup'?backupView():routineView();
   if($('#month-picker'))$('#month-picker').addEventListener('change',ev=>{if(/^\d{4}-\d{2}$/.test(ev.target.value)){selectedMonth=ev.target.value;render()}});
@@ -159,7 +160,7 @@ function openEditor(kind,item=null,date=null) {
 $('#item-form').addEventListener('submit',async ev=>{
   ev.preventDefault();const button=$('#save-button');button.disabled=true;button.textContent='Salvando…';$('#form-error').textContent='';let newFileId;
   try {
-    const {kind,item,profile}=editorContext,data=new FormData(ev.target),date=data.get('date')||null,month=date?date.slice(0,7):data.get('month');
+    const {kind,item,profile}=editorContext,data=new FormData(ev.target),date=data.get('date')||null,month=data.get('month')||(date?date.slice(0,7):null);
     const title=String(data.get('title')||'').trim();if(!title)throw Error('Preencha o título do item.');
     const url=String(data.get('url')||'').trim();if(url&&!validURL(url))throw Error('Use um link completo começando com https:// ou http://.');
     if(!/^\d{4}-\d{2}$/.test(month))throw Error('Selecione um mês válido.');
