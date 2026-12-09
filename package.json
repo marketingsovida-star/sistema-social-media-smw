@@ -1,0 +1,29 @@
+{
+  "name": "sistema-social-media-smw",
+  "version": "1.0.0",
+  "description": "Sistema SMW com autenticação e dados privados sincronizados",
+  "main": "app.js",
+  "scripts": {
+    "build": "esbuild vendor-entry.js --bundle --format=esm --minify --outfile=vendor/supabase.js",
+    "check": "node --check app.js && node --check cloud.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/marketingsovida-star/sistema-social-media-smw.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/marketingsovida-star/sistema-social-media-smw/issues"
+  },
+  "homepage": "https://github.com/marketingsovida-star/sistema-social-media-smw#readme",
+  "dependencies": {
+    "@supabase/supabase-js": "2.120.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  },
+  "private": true
+}

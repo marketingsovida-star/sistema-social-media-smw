@@ -1,3 +1,4 @@
+import { cloud, loginEmail, AccountStore } from './cloud.js';
 'use strict';
 const $ = (s, root = document) => root.querySelector(s);
 const icons = {
@@ -46,8 +47,10 @@ const sectionInfo = {
   tasks:{title:'Tarefas do mês',single:'tarefa',icon:'check',empty:'Dê um lugar às tarefas do mês.',desc:'Organize as demandas que precisam acontecer além das publicações.'}
 };
 const STORAGE_KEY = 'smw-social-v1';
-let state = {version:1,items:[]}, storageBroken = false;
-try { const saved = JSON.parse(localStorage.getItem(STORAGE_KEY)); if (saved) { if (!validState(saved)) throw Error('Dados inválidos'); state = saved; } }
+const account = new AccountStore();
+let authenticated=false, refreshing=false, syncTimer=null, signingIn=false;
+let state = {version:1,items:[]}, legacyState=null, storageBroken = false;
+try { const saved = JSON.parse(localStorage.getItem(STORAGE_KEY)); if (saved) { if (!validState(saved)) throw Error('Dados inválidos'); legacyState = saved; } }
 catch { storageBroken = true; }
 let selectedMonth = today().slice(0,7), route = {}, searchTerm = '', statusFilter = '', editorContext = null, deletingId = null;
 const mediaUrls = new Map();
@@ -55,16 +58,23 @@ let mediaDB;
 const dbReady = new Promise((resolve,reject)=>{const request=indexedDB.open('smw-media',1);request.onupgradeneeded=()=>request.result.createObjectStore('files');request.onsuccess=()=>{mediaDB=request.result;resolve(mediaDB)};request.onerror=()=>reject(request.error)});
 dbReady.catch(()=>{});
 function mediaOp(mode, action) { return dbReady.then(db=>new Promise((resolve,reject)=>{const tx=db.transaction('files',mode);const req=action(tx.objectStore('files'));let result;req.onsuccess=()=>{result=req.result};tx.oncomplete=()=>resolve(result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error || Error('Falha no armazenamento'));})); }
-const saveFile=(id,file)=>mediaOp('readwrite',s=>s.put(file,id));
-const getFile=id=>mediaOp('readonly',s=>s.get(id));
-const deleteFile=id=>mediaOp('readwrite',s=>s.delete(id));
+const getLegacyFile=id=>mediaOp('readonly',s=>s.get(id));
+const saveFile=(id,file)=>account.saveFile(id,file);
+const getFile=id=>account.getFile(id);
+const deleteFile=id=>account.deleteFile(id);
 function today(offset=0) { const date=new Date();date.setDate(date.getDate()+offset); return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`; }
 function escapeHTML(v='') { return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 const e=escapeHTML;
 function validState(s) { return s?.version===1 && Array.isArray(s.items) && s.items.every(i=>i && typeof i.id==='string' && typeof i.title==='string' && sectionInfo[i.kind] && typeof i.month==='string' && /^\d{4}-\d{2}$/.test(i.month) && (!i.profile || profiles.some(p=>p.id===i.profile)) && (!i.file || (typeof i.file.id==='string' && typeof i.file.name==='string' && typeof i.file.type==='string')) && (!i.completedDates || (Array.isArray(i.completedDates)&&i.completedDates.every(d=>typeof d==='string'))) && (!i.url || validURL(i.url))) && new Set(s.items.map(i=>i.id)).size===s.items.length; }
 function validURL(url) { try { return ['https:','http:'].includes(new URL(url).protocol); } catch { return false; } }
-function commit(next,recover=false) { if(storageBroken&&!recover)throw Error('Os dados salvos não puderam ser lidos. Importe um backup para recuperar o planejamento antes de salvar novos itens.');localStorage.setItem(STORAGE_KEY,JSON.stringify(next));state=next; }
-function updateItems(items,recover=false) { commit({...state,items},recover); }
+async function commit(next) {
+  if(!authenticated)throw Error('Entre na conta antes de salvar.');
+  if(!validState(next))throw Error('O planejamento contém um item inválido.');
+  setSyncStatus('Salvando na conta…','pending');
+  try { state=await account.write(state,next);setSyncStatus('Salvo na conta','saved'); }
+  catch(error){setSyncStatus('Alteração não salva','error');throw error;}
+}
+async function updateItems(items) { await commit({...state,items}); }
 function formatDate(s,options={day:'2-digit',month:'short'}) { return s ? new Date(`${s}T12:00:00`).toLocaleDateString('pt-BR',options) : 'Sem data'; }
 function monthName(month=selectedMonth) { return new Date(`${month}-01T12:00:00`).toLocaleDateString('pt-BR',{month:'long',year:'numeric'}); }
 function toast(message) { const t=$('#toast');t.textContent=message;t.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.classList.remove('show'),4000); }
@@ -82,6 +92,7 @@ function renderNavigation() {
   $('#backup-nav').innerHTML=icon('backup')+'Dados e backup';$('#backup-nav').classList.toggle('active',route.page==='backup');
 }
 function render() {
+  if(!authenticated)return;
   for(const url of mediaUrls.values())URL.revokeObjectURL(url);mediaUrls.clear();
   route=routeFromHash();renderNavigation();
   document.title=route.profile?`${route.profile.name} · ${sectionInfo[route.section].label} | Social Media SMW`:'Sistema Social Media SMW';
@@ -138,9 +149,10 @@ function calendarView(items) {
   const noDate=items.filter(i=>!i.date);
   return `<div class="calendar">${cells}</div><div class="calendar-legend"><span>Toque no dia para adicionar conteúdo.</span><span>${items.length+scheduled.length} ${items.length+scheduled.length===1?'conteúdo':'conteúdos'} no mês</span></div>${noDate.length?`<div class="section-row"><h2>Conteúdos sem data</h2></div><div class="item-grid">${noDate.map(itemCard).join('')}</div>`:''}`;
 }
-function backupView() {return `<div class="page-heading"><div><h1>Dados e backup</h1><p>Cuide do planejamento e dos arquivos do seu espaço.</p></div></div><div class="storage-note">Os dados e anexos ficam salvos apenas neste navegador e neste aparelho. O site não tem login nem sincronização entre pessoas. Exporte um backup para guardar uma cópia ou levar os dados para outro aparelho.</div><div class="backup-layout"><section class="panel"><h2>Exportar seu planejamento</h2><p>Baixe todos os perfis, tarefas, textos e anexos em um arquivo de backup. Os arquivos originais são preservados, sem compressão.</p><button class="button" id="export-backup">${icon('download')} Exportar backup completo</button><p id="backup-status" role="status"></p></section><section class="panel"><h2>Importar um backup</h2><p>Recupere um backup exportado pelo SMW. Os itens serão adicionados ou atualizados pelo identificador; os demais itens deste navegador serão mantidos.</p><button class="button secondary" type="button" id="import-backup-button">${icon('backup')} Selecionar backup</button><input id="import-backup" type="file" accept="application/json,.json" hidden></section><section class="panel"><h2>Sobre este sistema</h2><p>Sistema Social Media SMW · ${profiles.length} perfis.<br>Os conteúdos programados são registros de planejamento. A publicação nas redes sociais é feita pela equipe nas próprias plataformas.<br>Este site é hospedado gratuitamente no GitHub Pages.</p><span class="item-count">${state.items.length} itens salvos neste navegador.</span></section></div>`;}
+function backupView() {return `<div class="page-heading"><div><h1>Dados e backup</h1><p>Seu planejamento protegido e disponível na conta.</p></div></div><div class="storage-note">Tarefas, conteúdos e anexos são salvos na conta e ficam disponíveis ao entrar em outro aparelho. As alterações de outros acessos aparecem automaticamente em alguns segundos. É necessário estar conectado à internet para salvar.</div><div class="backup-layout">${legacyState?.items?.length?'<section class="panel"><h2>Dados da versão anterior</h2><p>Ainda há itens antigos neste navegador que não foram transferidos. Para anexos acima de 50 MB, adicione um link para o arquivo original.</p><button class="button" id="migrate-local">Transferir dados antigos</button></section>':''}<section class="panel"><h2>Exportar seu planejamento</h2><p>Baixe uma cópia dos perfis, tarefas, textos e anexos. Os arquivos originais são preservados, sem compressão.</p><button class="button" id="export-backup">${icon('download')} Exportar backup completo</button><p id="backup-status" role="status"></p></section><section class="panel"><h2>Importar um backup</h2><p>Os itens serão adicionados ou atualizados na conta pelo identificador. Os demais serão mantidos.</p><button class="button secondary" type="button" id="import-backup-button">${icon('backup')} Selecionar backup</button><input id="import-backup" type="file" accept="application/json,.json" hidden aria-label="Arquivo de backup"></section><section class="panel"><h2>Sobre este sistema</h2><p>Sistema Social Media SMW · 8 perfis.<br>O acesso e os arquivos são privados. A publicação nas redes sociais é feita pela equipe nas próprias plataformas.<br>Arquivos de até 50 MB podem ser anexados. Use links para arquivos maiores.</p><span class="item-count">${state.items.length} itens na conta.</span></section></div>`;}
 function field(name,label,value='',type='text',extra='') {return `<div class="field"><label for="field-${name}">${label}</label><input id="field-${name}" name="${name}" type="${type}" value="${e(value)}" ${extra}></div>`;}
 function openEditor(kind,item=null,date=null) {
+  if(account.reading||account.writing){toast('Aguarde a sincronização e tente novamente.');return;}
   const s=sectionInfo[kind];editorContext={kind,item,profile:item?.profile||route.profile?.id||null};
   $('#dialog-context').textContent=profiles.find(p=>p.id===editorContext.profile)?.name||'Rotina SMW';
   $('#dialog-title').textContent=(item?'Editar ':'Adicionar ')+s.single;
@@ -154,7 +166,7 @@ function openEditor(kind,item=null,date=null) {
   if(kind==='checklist')fields+=`<div class="field"><label><input type="checkbox" name="recurring" ${item?.recurring?'checked':''}> Repetir diariamente</label><small>A tarefa permanece no checklist e sua conclusão é registrada por dia.</small></div>`;
   if(kind==='goals')fields+=`<div class="field-row">${field('current','Progresso atual',item?.current??0,'number','min="0" step="any" required')}${field('target','Meta desejada',item?.target||'','number','min="0.01" step="any" required')}</div>${field('unit','Unidade (ex.: seguidores)',item?.unit||'','text','maxlength="40"')}`;
   if(['copies','videos','photos','ideas','calendar','scheduled'].includes(kind))fields+=field('url',kind==='videos'?'Link do arquivo original ou pasta':'Link da referência ou arquivo',item?.url||'','url','placeholder="https://"');
-  if(['videos','photos','calendar','scheduled'].includes(kind))fields+=`<div class="field"><label for="field-file">${item?.file?'Substituir anexo':'Anexar arquivo original'}</label><input id="field-file" name="file" type="file" accept="${kind==='photos'?'image/*':kind==='videos'?'video/*':'image/*,video/*'}"><small>${item?.file?'Anexo atual: '+e(item.file.name)+'. ':''}Salvo neste aparelho, sem compressão. Para vídeos grandes, prefira o link do Drive ou outra pasta.</small>${item?.file?'<label><input type="checkbox" name="removeFile"> Remover o anexo atual</label>':''}</div>`;
+  if(['videos','photos','calendar','scheduled'].includes(kind))fields+=`<div class="field"><label for="field-file">${item?.file?'Substituir anexo':'Anexar arquivo original'}</label><input id="field-file" name="file" type="file" accept="${kind==='photos'?'image/*':kind==='videos'?'video/*':'image/*,video/*'}"><small>${item?.file?'Anexo atual: '+e(item.file.name)+'. ':''}Salvo na conta, sem compressão. Para vídeos grandes, prefira o link do Drive ou outra pasta.</small>${item?.file?'<label><input type="checkbox" name="removeFile"> Remover o anexo atual</label>':''}</div>`;
   $('#form-fields').innerHTML=fields;$('#form-error').textContent='';$('#save-button').disabled=false;$('#save-button').textContent='Salvar item';$('#editor').showModal();
 }
 $('#item-form').addEventListener('submit',async ev=>{
@@ -166,25 +178,25 @@ $('#item-form').addEventListener('submit',async ev=>{
     if(!/^\d{4}-\d{2}$/.test(month))throw Error('Selecione um mês válido.');
     const next={...item,id:item?.id||crypto.randomUUID(),kind,profile:['checklist','notices','tasks'].includes(kind)?null:profile,title,description:String(data.get('description')||'').trim(),month,date,time:data.get('time')||'',url,status:data.get('status')||item?.status||'pending',recurring:data.has('recurring'),completedDates:item?.completedDates||[]};
     if(kind==='goals'){next.current=Number(data.get('current'));next.target=Number(data.get('target'));next.unit=String(data.get('unit')||'').trim();if(!Number.isFinite(next.current)||!Number.isFinite(next.target)||next.current<0||next.target<=0)throw Error('Informe uma meta maior que zero e um progresso válido.');}
-    const file=data.get('file');if(file?.size){if(file.size>250*1024*1024)throw Error('Para arquivos acima de 250 MB, salve um link para o arquivo original.');const expected=kind==='photos'?['image/']:kind==='videos'?['video/']:['image/','video/'];if(!expected.some(type=>file.type.startsWith(type)))throw Error('Selecione um arquivo de imagem ou vídeo compatível com esta área.');newFileId=crypto.randomUUID();await saveFile(newFileId,file);next.file={id:newFileId,name:file.name,type:file.type,size:file.size};}else if(data.has('removeFile'))delete next.file;
+    const file=data.get('file');if(file?.size){if(file.size>50*1024*1024)throw Error('Para arquivos acima de 50 MB, salve um link para o arquivo original.');const expected=kind==='photos'?['image/']:kind==='videos'?['video/']:['image/','video/'];if(!expected.some(type=>file.type.startsWith(type)))throw Error('Selecione um arquivo de imagem ou vídeo compatível com esta área.');newFileId=crypto.randomUUID();await saveFile(newFileId,file);next.file={id:newFileId,name:file.name,type:file.type,size:file.size};}else if(data.has('removeFile'))delete next.file;
     if(['videos','photos'].includes(kind)&&!next.file&&!next.url)throw Error('Anexe um arquivo ou informe o link para acessar o material.');
-    updateItems(item?state.items.map(i=>i.id===item.id?next:i):[...state.items,next]);
+    await updateItems(item?state.items.map(i=>i.id===item.id?next:i):[...state.items,next]);
     if(item?.file&&item.file.id!==next.file?.id)await deleteFile(item.file.id).catch(()=>{});
-    $('#editor').close();render();toast('Item salvo neste navegador.');
+    $('#editor').close();render();toast('Item salvo na conta.');
   }catch(error){if(newFileId)await deleteFile(newFileId).catch(()=>{});$('#form-error').textContent=error.name==='QuotaExceededError'?'O armazenamento está cheio. Exporte um backup e use links para arquivos grandes.':error.message;}
   finally{button.disabled=false;button.textContent='Salvar item';}
 });
 function closeEditor() {$('#editor').close();}
 $('#close-dialog').onclick=closeEditor;$('#cancel-dialog').onclick=closeEditor;
 $('#cancel-delete').onclick=()=>$('#confirm-dialog').close();
-$('#confirm-delete').onclick=async()=>{try{const item=state.items.find(i=>i.id===deletingId);updateItems(state.items.filter(i=>i.id!==deletingId));if(item?.file)await deleteFile(item.file.id).catch(()=>{});$('#confirm-dialog').close();render();toast('Item excluído.');}catch{toast('Não foi possível excluir. Verifique o armazenamento.')}};
+$('#confirm-delete').onclick=async()=>{try{const item=state.items.find(i=>i.id===deletingId);await updateItems(state.items.filter(i=>i.id!==deletingId));if(item?.file)await deleteFile(item.file.id).catch(()=>{});$('#confirm-dialog').close();render();toast('Item excluído.');}catch{toast('Não foi possível excluir. Verifique o armazenamento.')}};
 async function hydrateMedia() {
   const elements=[...document.querySelectorAll('[data-media]')];
-  for(const element of elements) {const item=state.items.find(i=>i.id===element.dataset.media);if(!item?.file)continue;try{const file=await getFile(item.file.id);if(!element.isConnected)continue;if(!file){element.textContent='Anexo indisponível neste navegador. Importe o backup completo.';continue}const url=URL.createObjectURL(file);mediaUrls.set(item.id,url);let media;if(item.file.type.startsWith('image/')){media=document.createElement('img');media.alt=item.title;media.loading='lazy';}else if(item.file.type.startsWith('video/')){media=document.createElement('video');media.controls=true;media.preload='metadata';}else{element.textContent=item.file.name;continue}media.src=url;element.replaceChildren(media);}catch{if(element.isConnected)element.textContent='Não foi possível carregar o anexo.'}}
+  for(const element of elements) {const item=state.items.find(i=>i.id===element.dataset.media);if(!item?.file)continue;try{const file=await getFile(item.file.id);if(!element.isConnected)continue;if(!file){element.textContent='Anexo indisponível. Tente atualizar o planejamento.';continue}const url=URL.createObjectURL(file);mediaUrls.set(item.id,url);let media;if(item.file.type.startsWith('image/')){media=document.createElement('img');media.alt=item.title;media.loading='lazy';}else if(item.file.type.startsWith('video/')){media=document.createElement('video');media.controls=true;media.preload='metadata';}else{element.textContent=item.file.name;continue}media.src=url;element.replaceChildren(media);}catch{if(element.isConnected)element.textContent='Não foi possível carregar o anexo.'}}
 }
-async function downloadItem(id) {const item=state.items.find(i=>i.id===id);if(!item?.file)return;try{const file=await getFile(item.file.id);if(!file)throw Error('Arquivo indisponível neste navegador. Importe o backup com anexos.');downloadBlob(file,item.file.name);}catch(error){toast(error.message)}}
+async function downloadItem(id) {const item=state.items.find(i=>i.id===id);if(!item?.file)return;try{const file=await getFile(item.file.id);if(!file)throw Error('Arquivo indisponível. Tente atualizar o planejamento.');downloadBlob(file,item.file.name);}catch(error){toast(error.message)}}
 function downloadBlob(blob,name) {const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
-function toggleItem(id,property='status') {try{updateItems(state.items.map(i=>{if(i.id!==id)return i;if(property==='recorded')return {...i,status:i.status==='recorded'?'pending':'recorded'};if(property==='published')return {...i,status:i.status==='done'?'scheduled':'done'};if(i.recurring){const dates=i.completedDates||[];return {...i,completedDates:dates.includes(today())?dates.filter(d=>d!==today()):[...dates,today()]}}return {...i,status:isComplete(i)?'pending':'done'}}));render();}catch{toast('Não foi possível salvar a alteração.');render()}}
+async function toggleItem(id,property='status') {try{await updateItems(state.items.map(i=>{if(i.id!==id)return i;if(property==='recorded')return {...i,status:i.status==='recorded'?'pending':'recorded'};if(property==='published')return {...i,status:i.status==='done'?'scheduled':'done'};if(i.recurring){const dates=i.completedDates||[];return {...i,completedDates:dates.includes(today())?dates.filter(d=>d!==today()):[...dates,today()]}}return {...i,status:isComplete(i)?'pending':'done'}}));render();}catch(error){toast(error.message);render()}}
 document.addEventListener('click',async ev=>{
   if(ev.target.closest('#import-backup-button')) { $('#import-backup').click(); return; }
   const target=ev.target.closest('[data-add],[data-edit],[data-delete],[data-calendar-date],[data-recorded],[data-published],[data-copy],[data-download],#export-backup');if(!target)return;
@@ -205,15 +217,88 @@ async function importBackup(file) {
   const created=[];try{const backup=JSON.parse(await file.text());if(!validState(backup)||!Array.isArray(backup.media))throw Error('Este arquivo não é um backup válido do SMW.');
     // Use new media IDs so a failed import cannot overwrite existing attachments.
     const remapped=new Map(),media=backup.media;
-    for(const item of backup.items){if(item.file){const entry=media.find(m=>m.id===item.file.id);if(!entry||typeof entry.data!=='string'||!/^data:(image|video)\/[a-zA-Z0-9.+-]+;base64,/.test(entry.data))throw Error('O backup contém um anexo ausente ou incompatível.');if(!remapped.has(entry.id)){const response=await fetch(entry.data),blob=await response.blob();if(blob.size>250*1024*1024)throw Error('Um anexo excede o limite de 250 MB.');const id=crypto.randomUUID();await saveFile(id,blob);created.push(id);remapped.set(entry.id,id)}item.file={...item.file,id:remapped.get(entry.id)};}}
-    const merged=new Map(state.items.map(i=>[i.id,i]));for(const item of backup.items)merged.set(item.id,item);const obsolete=state.items.filter(i=>backup.items.some(b=>b.id===i.id)&&i.file).map(i=>i.file.id);updateItems([...merged.values()],true);storageBroken=false;for(const id of obsolete)await deleteFile(id).catch(()=>{});render();toast(`Backup importado: ${backup.items.length} itens.`);
-  }catch(error){for(const id of created)await deleteFile(id).catch(()=>{});toast(error.name==='QuotaExceededError'?'Espaço insuficiente para os anexos do backup.':error.message)}finally{const input=$('#import-backup');if(input)input.value='';}
+    for(const item of backup.items){if(item.file){const entry=media.find(m=>m.id===item.file.id);if(!entry||typeof entry.data!=='string'||!/^data:(image|video)\/[a-zA-Z0-9.+-]+;base64,/.test(entry.data))throw Error('O backup contém um anexo ausente ou incompatível.');if(!remapped.has(entry.id)){const response=await fetch(entry.data),blob=await response.blob();if(blob.size>50*1024*1024)throw Error('Um anexo excede o limite de 50 MB.');const id=crypto.randomUUID();await saveFile(id,blob);created.push(id);remapped.set(entry.id,id)}item.file={...item.file,id:remapped.get(entry.id)};}}
+    const merged=new Map(state.items.map(i=>[i.id,i]));for(const item of backup.items)merged.set(item.id,item);const obsolete=state.items.filter(i=>backup.items.some(b=>b.id===i.id)&&i.file).map(i=>i.file.id);await updateItems([...merged.values()]);storageBroken=false;for(const id of obsolete)await deleteFile(id).catch(()=>{});render();toast(`Backup importado: ${backup.items.length} itens.`);
+  }catch(error){for(const id of created)await deleteFile(id).catch(()=>{});toast(error.name==='QuotaExceededError'?'Não foi possível enviar os anexos do backup.':error.message)}finally{const input=$('#import-backup');if(input)input.value='';}
 }
 $('#menu-toggle').innerHTML=icon('menu');$('#menu-toggle').onclick=()=>setMenu(!$('#sidebar').classList.contains('open'));$('#scrim').onclick=()=>setMenu(false);
 function setMenu(open){$('#sidebar').classList.toggle('open',open);$('#scrim').classList.toggle('open',open);$('#sidebar').inert=window.matchMedia('(max-width:850px)').matches&&!open;$('#menu-toggle').setAttribute('aria-expanded',String(open));$('#menu-toggle').setAttribute('aria-label',open?'Fechar menu':'Abrir menu');}
+
+function setSyncStatus(message,mode='saved') {
+  const label=$('.local-status');label.replaceChildren(Object.assign(document.createElement('span'),{className:'sync-dot'}),document.createTextNode(message));label.dataset.mode=mode;
+}
+function lockAccount() {
+  authenticated=false;clearInterval(syncTimer);syncTimer=null;account.clear();state={version:1,items:[]};
+  for(const url of mediaUrls.values())URL.revokeObjectURL(url);mediaUrls.clear();
+  $('#editor').close();$('#confirm-dialog').close();$('#main').replaceChildren();setMenu(false);
+  $('#app-view').hidden=true;$('#login-view').hidden=false;$('#login-button').disabled=false;$('#login-button').textContent='Entrar na conta';
+  $('#login-password').type='password';$('#show-password').textContent='Mostrar';$('#show-password').setAttribute('aria-label','Mostrar senha');$('#show-password').setAttribute('aria-pressed','false');
+  document.title='Sistema Social Media SMW';
+}
+async function refreshFromCloud(manual=false) {
+  if(!authenticated||refreshing||account.reading||account.writing)return;
+  if($('#editor').open||$('#confirm-dialog').open){if(manual)toast('Feche a edição para atualizar o planejamento.');return;}
+  refreshing=true;
+  try {
+    const next=await account.read();if(!authenticated)return;
+    if(!validState(next))throw Error('Não foi possível ler os dados da conta.');
+    if(JSON.stringify(next)!==JSON.stringify(state)){state=next;render();}
+    setSyncStatus('Salvo na conta','saved');if(manual)toast('Planejamento atualizado.');
+  }catch(error){if(authenticated){setSyncStatus('Sem sincronizar · verifique a conexão','error');if(manual)toast(error.message);}}
+  finally{refreshing=false;}
+}
+async function migrateLegacyData() {
+  if(!legacyState?.items?.length)return;
+  const existing=new Set(state.items.map(i=>i.id)),pending=[],ready=[],uploaded=[];
+  for(const original of legacyState.items){
+    if(existing.has(original.id))continue;
+    const item=structuredClone(original);
+    try {
+      if(item.file){const blob=await getLegacyFile(item.file.id);if(!blob)throw Error('Anexo local não encontrado.');const fileId=crypto.randomUUID();await saveFile(fileId,blob);uploaded.push(fileId);item.file={...item.file,id:fileId};}
+      ready.push(item);
+    }catch{pending.push(original);}
+  }
+  try {
+    if(ready.length)await updateItems([...state.items,...ready]);
+    legacyState=pending.length?{version:1,items:pending}:null;
+    try{if(legacyState)localStorage.setItem(STORAGE_KEY,JSON.stringify(legacyState));else localStorage.removeItem(STORAGE_KEY);}catch{}
+    if(pending.length)toast('Alguns dados antigos precisam de atenção. Consulte Dados e backup.');
+    else if(ready.length)toast('Os dados deste navegador foram transferidos para a conta.');
+  }catch(error){for(const id of uploaded)await deleteFile(id).catch(()=>{});throw error;}
+}
+async function enterAccount() {
+  await account.authorize();const next=await account.read();
+  if(!validState(next))throw Error('Não foi possível carregar os dados da conta.');
+  state=next;authenticated=true;
+  try{await migrateLegacyData();}catch{toast('Não foi possível transferir os dados antigos. Eles continuam guardados neste navegador.');}
+  $('#login-password').value='';$('#login-error').textContent='';$('#login-view').hidden=true;$('#app-view').hidden=false;
+  render();setSyncStatus('Salvo na conta','saved');
+  clearInterval(syncTimer);syncTimer=setInterval(()=>{if(!document.hidden)refreshFromCloud();},5000);
+}
+async function initializeAuthentication() {
+  cloud.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT')lockAccount();});
+  try {const {data:{session}}=await cloud.auth.getSession();if(session)await enterAccount();else lockAccount();}
+  catch(error){lockAccount();$('#login-error').textContent=error.message;}
+}
+$('#login-form').addEventListener('submit',async event=>{
+  event.preventDefault();if(signingIn)return;signingIn=true;$('#login-error').textContent='';$('#login-button').disabled=true;$('#login-button').textContent='Entrando…';
+  try {
+    const email=await loginEmail($('#login-id').value),password=$('#login-password').value;
+    const {error}=await cloud.auth.signInWithPassword({email,password});
+    if(error)throw Error(error.status===429?'Muitas tentativas. Aguarde um pouco antes de tentar novamente.':'ID ou senha incorretos. Confira os dados e tente novamente.');
+    await enterAccount();
+  }catch(error){lockAccount();$('#login-error').textContent=error.message;}
+  finally{signingIn=false;$('#login-button').disabled=false;$('#login-button').textContent='Entrar na conta';}
+});
+$('#show-password').onclick=()=>{const field=$('#login-password'),show=field.type==='password';field.type=show?'text':'password';$('#show-password').textContent=show?'Ocultar':'Mostrar';$('#show-password').setAttribute('aria-label',show?'Ocultar senha':'Mostrar senha');$('#show-password').setAttribute('aria-pressed',String(show));};
+$('#logout-button').onclick=async()=>{if(account.writing){toast('Aguarde o salvamento antes de sair.');return;}await cloud.auth.signOut({scope:'local'});lockAccount();$('#login-id').value='';$('#login-password').value='';};
+$('#refresh-data').onclick=()=>refreshFromCloud(true);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshFromCloud();});
+window.addEventListener('online',()=>refreshFromCloud());
+document.addEventListener('click',async event=>{const button=event.target.closest('#migrate-local');if(!button)return;button.disabled=true;try{await migrateLegacyData();render();}catch(error){toast(error.message);}finally{button.disabled=false;}});
 document.addEventListener('keydown',ev=>{if(ev.key==='Escape')setMenu(false)});
 $('#sidebar').addEventListener('click',ev=>{if(ev.target.closest('a'))setMenu(false)});
 window.addEventListener('hashchange',()=>{searchTerm='';statusFilter='';render();window.scrollTo(0,0);});
-window.addEventListener('storage',ev=>{if(ev.key===STORAGE_KEY){try{const next=JSON.parse(ev.newValue);if(validState(next)){state=next;render();toast('Dados atualizados por outra aba.')}}catch{}}});
+
 window.matchMedia('(max-width:850px)').addEventListener('change',()=>setMenu(false));setMenu(false);
-render();if(storageBroken)toast('Não foi possível ler os dados salvos. Importe seu backup antes de criar novos itens.');
+initializeAuthentication();

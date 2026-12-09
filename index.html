@@ -11,23 +11,30 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css"><script src="app.js" defer></script>
+  <link rel="stylesheet" href="style.css"><script type="module" src="app.js"></script>
 </head>
 <body>
+  <section id="login-view" class="login-view" aria-labelledby="login-title">
+    <div class="login-card"><div class="login-brand" aria-hidden="true">smw.</div><span class="eyebrow">Sistema Social Media SMW</span><h1 id="login-title">Seu espaço de planejamento.</h1><p>Entre para acessar os perfis e o planejamento da equipe.</p>
+      <form id="login-form"><div class="field"><label for="login-id">ID de acesso</label><input id="login-id" name="username" type="text" autocomplete="username" required maxlength="160" autocapitalize="none" spellcheck="false"></div><div class="field"><label for="login-password">Senha</label><div class="password-field"><input id="login-password" name="password" type="password" autocomplete="current-password" required><button id="show-password" type="button" aria-label="Mostrar senha" aria-pressed="false">Mostrar</button></div></div><p id="login-error" class="error" role="alert"></p><button id="login-button" class="button" type="submit" disabled>Verificando acesso…</button></form><small>Seu planejamento salvo na conta, em todos os seus aparelhos.</small>
+    </div>
+  </section>
+  <div id="app-view" hidden>
   <a class="skip" href="#main">Pular para o conteúdo</a>
   <div class="scrim" id="scrim"></div>
   <aside id="sidebar" class="sidebar" aria-label="Navegação principal">
     <a class="brand" href="#inicio"><span class="brand-mark">s<span>m</span>w<span class="brand-dot">.</span></span><span>Sistema Social Media</span></a>
     <nav id="navigation"></nav>
-    <div class="sidebar-bottom"><a href="#backup" class="nav-item" id="backup-nav"></a><div class="workspace"><span class="avatar">S</span><div><strong>Equipe SMW</strong><small>Espaço de planejamento</small></div><span class="online" title="Armazenamento local"></span></div></div>
+    <div class="sidebar-bottom"><a href="#backup" class="nav-item" id="backup-nav"></a><div class="workspace"><span class="avatar">S</span><div><strong>Equipe SMW</strong><small>Conta protegida</small></div><span class="online" title="Armazenamento protegido na conta"></span></div></div>
   </aside>
   <div class="shell">
-    <header class="topbar"><div class="breadcrumb"><button class="icon-button menu-toggle" id="menu-toggle" aria-label="Abrir menu" aria-expanded="false" aria-controls="sidebar"></button><span>Planejamento</span><span class="slash">/</span><strong id="breadcrumb">Visão geral</strong></div><div class="top-right"><span class="local-status"><span></span>Salvo neste navegador</span><span class="avatar small">SM</span></div></header>
+    <header class="topbar"><div class="breadcrumb"><button class="icon-button menu-toggle" id="menu-toggle" aria-label="Abrir menu" aria-expanded="false" aria-controls="sidebar"></button><span>Planejamento</span><span class="slash">/</span><strong id="breadcrumb">Visão geral</strong></div><div class="top-right"><span class="local-status" role="status"><span></span>Conectando à conta…</span><button id="refresh-data" class="icon-button" aria-label="Atualizar planejamento" title="Atualizar planejamento">↻</button><button id="logout-button" class="button secondary">Sair</button></div></header>
     <main id="main" tabindex="-1"></main>
     <footer>Social Media SMW <span>Planejamento com intenção.</span></footer>
   </div>
   <dialog id="editor" aria-labelledby="dialog-title"><form id="item-form"><div class="dialog-heading"><div><span class="eyebrow" id="dialog-context"></span><h2 id="dialog-title">Adicionar item</h2></div><button type="button" class="icon-button" id="close-dialog" aria-label="Fechar formulário">×</button></div><div id="form-fields"></div><p id="form-error" class="error" role="alert"></p><div class="dialog-actions"><button type="button" class="button secondary" id="cancel-dialog">Cancelar</button><button type="submit" class="button" id="save-button">Salvar item</button></div></form></dialog>
-  <dialog id="confirm-dialog" aria-labelledby="confirm-title"><h2 id="confirm-title">Excluir este item?</h2><p>Esta ação remove o item e seus anexos deste navegador.</p><div class="dialog-actions"><button class="button secondary" id="cancel-delete">Cancelar</button><button class="button" id="confirm-delete">Excluir item</button></div></dialog>
+  <dialog id="confirm-dialog" aria-labelledby="confirm-title"><h2 id="confirm-title">Excluir este item?</h2><p>Esta ação remove o item e seus anexos da conta.</p><div class="dialog-actions"><button class="button secondary" id="cancel-delete">Cancelar</button><button class="button" id="confirm-delete">Excluir item</button></div></dialog>
+  </div>
   <div id="toast" role="status" class="toast"></div>
   <noscript>Ative o JavaScript para usar o Sistema Social Media SMW.</noscript>
 </body></html>

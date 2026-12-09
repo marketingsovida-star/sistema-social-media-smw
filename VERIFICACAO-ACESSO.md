@@ -1,0 +1,37 @@
+# Acesso protegido e sincronização
+
+## Resultado
+
+Projeto Supabase separado, na organização SóVida, criado com cotação de custo zero. O aplicativo mantém os perfis, abas, calendário, cores e rotina existentes; acrescenta login, saída de sessão e armazenamento privado na conta.
+
+## Verificações de API e permissões
+
+Quinze verificações passaram: leitura e escrita anônimas negadas; senha incorreta rejeitada; dois logins independentes aceitos; associação autorizada conferida; tarefa visível em outra sessão; edição antiga rejeitada; versão mais recente preservada; escrita em outro proprietário negada; download anônimo negado; URL pública de anexo negada; download autenticado de arquivo original em outra sessão; endpoint temporário de provisionamento desativado; saída de sessão confirmada.
+
+Uma consulta adicional com identidade autenticada não autorizada retornou zero associações e zero itens. As tabelas têm RLS, as regras de atualização incluem `USING` e `WITH CHECK`, e o RPC de escrita usa `SECURITY INVOKER`, sem privilégios elevados. Nenhuma decisão de autorização usa metadados editáveis pelo usuário.
+
+## Verificações na interface
+
+- Login com a conta solicitada, sem ID ou senha definidos nos arquivos publicados.
+- Criação de tarefa em uma sessão, leitura em outro navegador, conclusão no segundo e atualização automática no primeiro.
+- Persistência após recarregar a página.
+- Falha de rede simulada durante o salvamento: mensagem de erro e formulário preservado; nova tentativa salva com sucesso.
+- Transferência automática de tarefa da versão local anterior, com remoção do registro local somente após confirmação do servidor.
+- Upload de anexo na primeira sessão, prévia e download na segunda, com bytes idênticos ao original.
+- Exportação e importação de backup da conta com três itens e um anexo.
+- Saída de sessão e recarga sem acesso ao painel; dados só voltam após login.
+- Login sem rolagem horizontal em 1440, 390 e 320 pixels; painel de perfil conferido em 390 e 320 pixels.
+
+Os dados e anexos temporários foram identificados e removidos após os testes, sem apagar dados de outros usuários ou projetos. Uma mensagem de erro de rede durante a simulação foi esperada.
+
+## Auditoria automática
+
+O endpoint `get_issues` apresentou erro interno. A auditoria de segurança alternativa `get_advisors` funcionou e retornou um aviso: verificação de senhas vazadas desativada. Essa proteção adicional é uma configuração do serviço; a validação da senha pelo Supabase Auth e o controle de acesso aos dados foram testados. [Descrição e configuração da proteção adicional](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection).
+
+O relatório de layout de `VERIFICACAO.md` registra a versão inicial do painel. Não é um relatório de segurança nem comprovação de login desta revisão. Os testes desta revisão estão neste arquivo.
+
+## Limites
+
+Salvar requer conexão com a internet. Atualizações de outros acessos chegam em aproximadamente cinco segundos, sem interromper uma edição aberta. Anexos de até 50 MB ficam na conta; arquivos maiores devem ser organizados por link, conforme o limite do plano gratuito. Dados da versão anterior precisam ser transferidos no navegador de origem ao menos uma vez.
+
+A varredura dos arquivos publicáveis e do histórico Git não encontrou o ID, a senha ou a credencial temporária de provisionamento. A auditoria de dependências de execução retornou zero vulnerabilidades. Sintaxe JavaScript e git diff --check passaram.

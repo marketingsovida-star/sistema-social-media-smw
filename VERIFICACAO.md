@@ -1,3 +1,5 @@
+> Histórico da versão inicial. O acesso e a sincronização atuais são descritos em [VERIFICACAO-ACESSO.md](VERIFICACAO-ACESSO.md).
+
 GATE: OPEN 45 (rounds used up)
 
 # Verificação do Sistema Social Media SMW

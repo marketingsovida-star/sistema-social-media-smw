@@ -16,8 +16,12 @@ O usuário pediu para usar a conta de marketing do GitHub (`marketingsovida-star
 
 ## Implementação e publicação
 
-Sem build e sem dependências de execução. `index.html`, `style.css` e `app.js` são os arquivos do aplicativo. Use um servidor HTTP local e um navegador real para verificar mudanças de comportamento. `node --check app.js` verifica a sintaxe.
+`index.html`, `style.css`, `app.js` e `cloud.js` compõem o aplicativo. O cliente oficial do Supabase é empacotado localmente em `vendor/supabase.js`; execute `npm ci` e `npm run build` apenas ao atualizar a dependência. `npm run check` verifica a sintaxe. Use um servidor HTTP e um navegador real para verificar mudanças de comportamento.
 
-Não incluir dados de teste, backups, credenciais, anexos particulares ou diretórios de verificação no Git. Os conteúdos preenchidos pelo usuário ficam em localStorage / IndexedDB. Este sistema ainda não tem banco compartilhado ou sincronização entre dispositivos. Não apresentar esse armazenamento local como sincronização da equipe.
+Não incluir dados de teste, backups, credenciais, anexos particulares ou diretórios de verificação no Git. O usuário pediu explicitamente que o ID e a senha não apareçam no GitHub. Nenhum valor real de acesso deve ser documentado aqui.
+
+O aplicativo agora usa Supabase Auth, dados com RLS e bucket privado em projeto exclusivo `tdkxexkctpswzoyagqcj`, da organização SóVida, no plano gratuito. Não alterar os outros projetos Supabase. `cloud.js` contém apenas URL e chave publicável; nunca incluir chave administrativa ou `service_role`.
+
+Novos conteúdos ficam na conta, sincronizados entre aparelhos. localStorage/IndexedDB são usados para sessão e migração da versão antiga. Preservar o controle de versões das linhas para evitar sobreposição de edições concorrentes. Nenhuma operação pode aparecer como salva antes da confirmação do servidor.
 
 Após uma alteração solicitada e verificada, faça commit, push para `main` e confirme a publicação no GitHub Pages. Não é necessário pedir novamente a autorização de publicação já dada pelo usuário.
