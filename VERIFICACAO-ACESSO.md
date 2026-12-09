@@ -45,3 +45,7 @@ Cadastro, edição de nome/descrição/link, persistência após recarregar, exi
 Oito testes de domínio passaram: virada do dia em Brasília, meses/anos, aviso que entra no checklist sem duplicação e preserva anexos/perfil, pendências e conclusão, recorrência, separação de perfis de Instagram/TikTok e tarefas gerais, datas do cronograma e regras de atraso. No navegador real: cadastro e reatribuição de perfil, remoção do vínculo geral, agenda correspondente, virada de dia simulada com Date.now real preservado, conclusão persistente do aviso, anexo opcional com prévia e download de bytes idênticos, link opcional e exclusão dos registros temporários.
 
 As prévias do alerta e da lista de atrasos foram produzidas com dados de exemplo interceptados somente no navegador e escrita bloqueada; nenhum atraso fictício foi inserido na conta. O atalho levou à lista de pendências e focou a tarefa mais antiga. Sem atrasos, os indicadores normais voltaram. Layout verificado em 1600x900 e larguras móveis de 390 e 320 pixels; controles da faixa superior foram movidos para a lateral, preservando o banner compacto.
+
+## Checklist completo na página inicial
+
+Removidos o limite de três itens, o atalho de checklist completo e a rolagem interna desse painel. Verificação visual em navegador com dados locais de exemplo: sete tarefas exibidas, expansão para dez após atualização e ausência de altura máxima ou rolagem interna em 1440x900, 1024x700 e 390x844. Os dados de exemplo não foram enviados ao servidor.

@@ -33,3 +33,5 @@ Atualizar os parâmetros de versão dos assets em `index.html` e das importaçõ
 Avisos entram no checklist na data marcada, sem cópias nem gravações automáticas duplicadas. Pendências de avisos permanecem até conclusão. Usar America/Sao_Paulo para a rotina em todos os dispositivos; routine.js contém regras de datas, perfis e atrasos, com testes em tests/routine.test.js.
 
 Tarefas, checklist e avisos podem ser gerais ou vinculados a um perfil de Instagram/TikTok; a agenda usa a data marcada, e não o mês de referência. Preservar anexos e links opcionais quando um aviso aparece no checklist. O alerta de atrasos é condicional e abre a lista com a primeira pendência em foco.
+
+O checklist da página inicial mostra todas as tarefas do dia, sem limite de itens, sem rolagem interna e sem exigir navegação para outra aba. A lista e a página crescem conforme as tarefas são adicionadas, conforme pedido posterior do usuário.
