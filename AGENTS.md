@@ -27,3 +27,9 @@ Novos conteúdos ficam na conta, sincronizados entre aparelhos. localStorage/Ind
 Após uma alteração solicitada e verificada, faça commit, push para `main` e confirme a publicação no GitHub Pages. Não é necessário pedir novamente a autorização de publicação já dada pelo usuário.
 
 Atualizar os parâmetros de versão dos assets em `index.html` e das importações em `app.js` / `cloud.js` quando esses arquivos mudarem, para evitar mistura de versões em navegadores com cache. Ao atualizar o SDK, manter a versão da importação alinhada ao lockfile.
+
+## Rotina da equipe
+
+Avisos entram no checklist na data marcada, sem cópias nem gravações automáticas duplicadas. Pendências de avisos permanecem até conclusão. Usar America/Sao_Paulo para a rotina em todos os dispositivos; routine.js contém regras de datas, perfis e atrasos, com testes em tests/routine.test.js.
+
+Tarefas, checklist e avisos podem ser gerais ou vinculados a um perfil de Instagram/TikTok; a agenda usa a data marcada, e não o mês de referência. Preservar anexos e links opcionais quando um aviso aparece no checklist. O alerta de atrasos é condicional e abre a lista com a primeira pendência em foco.

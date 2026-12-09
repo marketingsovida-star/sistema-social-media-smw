@@ -39,3 +39,9 @@ A varredura dos arquivos publicáveis e do histórico Git não encontrou o ID, a
 ## Área de Drives na página inicial
 
 Cadastro, edição de nome/descrição/link, persistência após recarregar, exibição independente do mês e sincronização em outro contexto de navegador verificados. URL incompleta rejeitada; link configurado para abrir em nova aba. Cancelamento e confirmação de exclusão testados; a exclusão remove somente o atalho do sistema. Conferência em 390 e 320 pixels sem rolagem horizontal. Uma interrupção de conexão preservou o formulário e a nova tentativa salvou corretamente. O Drive temporário foi excluído; os demais registros da conta foram preservados. As regras de RLS e permissões existentes não foram alteradas.
+
+## Rotina, perfis, anexos e atrasos
+
+Oito testes de domínio passaram: virada do dia em Brasília, meses/anos, aviso que entra no checklist sem duplicação e preserva anexos/perfil, pendências e conclusão, recorrência, separação de perfis de Instagram/TikTok e tarefas gerais, datas do cronograma e regras de atraso. No navegador real: cadastro e reatribuição de perfil, remoção do vínculo geral, agenda correspondente, virada de dia simulada com Date.now real preservado, conclusão persistente do aviso, anexo opcional com prévia e download de bytes idênticos, link opcional e exclusão dos registros temporários.
+
+As prévias do alerta e da lista de atrasos foram produzidas com dados de exemplo interceptados somente no navegador e escrita bloqueada; nenhum atraso fictício foi inserido na conta. O atalho levou à lista de pendências e focou a tarefa mais antiga. Sem atrasos, os indicadores normais voltaram. Layout verificado em 1600x900 e larguras móveis de 390 e 320 pixels; controles da faixa superior foram movidos para a lateral, preservando o banner compacto.

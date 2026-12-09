@@ -11,7 +11,7 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261209-drives1"><script type="module" src="app.js?v=20261209-drives1"></script>
+  <link rel="stylesheet" href="style.css?v=20261209-routine1"><script type="module" src="app.js?v=20261209-routine1"></script>
 </head>
 <body>
   <section id="login-view" class="login-view" aria-labelledby="login-title">
@@ -25,10 +25,10 @@
   <aside id="sidebar" class="sidebar" aria-label="Navegação principal">
     <a class="brand" href="#inicio"><span class="brand-mark">s<span>m</span>w<span class="brand-dot">.</span></span><span>Sistema Social Media</span></a>
     <nav id="navigation"></nav>
-    <div class="sidebar-bottom"><a href="#backup" class="nav-item" id="backup-nav"></a><div class="workspace"><span class="avatar">S</span><div><strong>Equipe SMW</strong><small>Conta protegida</small></div><span class="online" title="Armazenamento protegido na conta"></span></div></div>
+    <div class="sidebar-bottom"><a href="#backup" class="nav-item" id="backup-nav"></a><div class="sidebar-controls"><span class="local-status" role="status"><span></span>Conectando à conta…</span><div><button id="refresh-data" class="icon-button" aria-label="Atualizar planejamento" title="Atualizar planejamento">↻</button><button id="logout-button" class="button secondary">Sair da conta</button></div></div></div>
   </aside>
   <div class="shell">
-    <header class="topbar"><div class="breadcrumb"><button class="icon-button menu-toggle" id="menu-toggle" aria-label="Abrir menu" aria-expanded="false" aria-controls="sidebar"></button><span>Planejamento</span><span class="slash">/</span><strong id="breadcrumb">Visão geral</strong></div><div class="top-right"><span class="local-status" role="status"><span></span>Conectando à conta…</span><button id="refresh-data" class="icon-button" aria-label="Atualizar planejamento" title="Atualizar planejamento">↻</button><button id="logout-button" class="button secondary">Sair</button></div></header>
+    <header class="mobile-topbar"><button class="icon-button menu-toggle" id="menu-toggle" aria-label="Abrir menu" aria-expanded="false" aria-controls="sidebar"></button><strong id="breadcrumb">Visão geral</strong></header>
     <main id="main" tabindex="-1"></main>
     <footer>Social Media SMW <span>Planejamento com intenção.</span></footer>
   </div>

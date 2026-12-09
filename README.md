@@ -5,7 +5,10 @@ Painel compacto para a rotina de redes sociais, com login e planejamento sincron
 - Instagram: SMW, Thiago Oficial, Aline Oficial, Sovida, Thiago Reserva e Aline Reserva.
 - TikTok: Sovida (loja) e SMW.
 - Cronograma mensal, copies (✓ gravado / X precisa gravar), vídeos, fotos, ideias, metas e registros de programação.
-- Checklist diário e recorrente, avisos para o próximo dia e tarefas mensais.
+- Checklist diário e recorrente, avisos que entram automaticamente na data marcada e tarefas mensais. Pendências de avisos permanecem até serem concluídas.
+- Tarefas gerais ou vinculadas a perfis de Instagram/TikTok, com presença no cronograma por data.
+- Imagem, vídeo e link do Drive opcionais nas tarefas e avisos; arquivos preservados sem compressão.
+- Alerta de atrasos no início somente quando houver pendências vencidas, com acesso direto à lista destacada.
 - Exportação e importação de backup completo, preservando arquivos originais.
 - Drives na página inicial: nome, descrição e link editáveis, disponíveis em todos os meses e sincronizados na conta.
 
@@ -30,3 +33,5 @@ Execute npm ci e npm run build ao atualizar a dependência do cliente. npm run c
 O arquivo backend/schema.sql documenta a estrutura aplicada ao projeto exclusivo. Não contém contas, senhas ou registros de conteúdo. Novas contas devem ser criadas por um administrador no Supabase Auth e habilitadas em smw_members pelo servidor.
 
 Push para main publica a raiz no GitHub Pages. Os dados preenchidos pelo usuário não são enviados ao GitHub. Consulte [a verificação de acesso e sincronização](VERIFICACAO-ACESSO.md).
+
+A rotina usa o horário de Brasília (America/Sao_Paulo) em todos os aparelhos. A mudança de dia atualiza o checklist mesmo sem alteração dos dados no servidor. Execute npm test para verificar as regras de datas, perfis e atrasos.
