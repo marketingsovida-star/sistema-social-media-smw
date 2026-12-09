@@ -35,3 +35,7 @@ O relatório de layout de `VERIFICACAO.md` registra a versão inicial do painel.
 Salvar requer conexão com a internet. Atualizações de outros acessos chegam em aproximadamente cinco segundos, sem interromper uma edição aberta. Anexos de até 50 MB ficam na conta; arquivos maiores devem ser organizados por link, conforme o limite do plano gratuito. Dados da versão anterior precisam ser transferidos no navegador de origem ao menos uma vez.
 
 A varredura dos arquivos publicáveis e do histórico Git não encontrou o ID, a senha ou a credencial temporária de provisionamento. A auditoria de dependências de execução retornou zero vulnerabilidades. Sintaxe JavaScript e git diff --check passaram.
+
+## Área de Drives na página inicial
+
+Cadastro, edição de nome/descrição/link, persistência após recarregar, exibição independente do mês e sincronização em outro contexto de navegador verificados. URL incompleta rejeitada; link configurado para abrir em nova aba. Cancelamento e confirmação de exclusão testados; a exclusão remove somente o atalho do sistema. Conferência em 390 e 320 pixels sem rolagem horizontal. Uma interrupção de conexão preservou o formulário e a nova tentativa salvou corretamente. O Drive temporário foi excluído; os demais registros da conta foram preservados. As regras de RLS e permissões existentes não foram alteradas.

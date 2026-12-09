@@ -1,4 +1,4 @@
-import { cloud, loginEmail, AccountStore } from './cloud.js?v=20261209-auth1';
+import { cloud, loginEmail, AccountStore } from './cloud.js?v=20261209-drives1';
 'use strict';
 const $ = (s, root = document) => root.querySelector(s);
 const icons = {
@@ -44,7 +44,8 @@ const sectionInfo = {
   scheduled:{label:'Programados',title:'Conteúdos programados',single:'conteúdo',icon:'calendar',empty:'Acompanhe o que já está programado.',desc:'Cadastre o conteúdo com a data e o horário da publicação.'},
   checklist:{title:'Checklist diário',single:'tarefa',icon:'check',empty:'Sua rotina começa com uma tarefa.',desc:'Crie o checklist de hoje ou uma tarefa que se repete diariamente.'},
   notices:{title:'Avisos para o próximo dia',single:'aviso',icon:'bell',empty:'Tudo em dia por aqui.',desc:'Registre um lembrete para amanhã ou para outra data.'},
-  tasks:{title:'Tarefas do mês',single:'tarefa',icon:'check',empty:'Dê um lugar às tarefas do mês.',desc:'Organize as demandas que precisam acontecer além das publicações.'}
+  tasks:{title:'Tarefas do mês',single:'tarefa',icon:'check',empty:'Dê um lugar às tarefas do mês.',desc:'Organize as demandas que precisam acontecer além das publicações.'},
+  drives:{title:'Drives da equipe',single:'Drive',icon:'link',empty:'Seus links de Drive ficam aqui.',desc:'Adicione um nome e uma descrição para identificar cada pasta ou arquivo.'}
 };
 const STORAGE_KEY = 'smw-social-v1';
 const account = new AccountStore();
@@ -65,7 +66,7 @@ const deleteFile=id=>account.deleteFile(id);
 function today(offset=0) { const date=new Date();date.setDate(date.getDate()+offset); return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`; }
 function escapeHTML(v='') { return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 const e=escapeHTML;
-function validState(s) { return s?.version===1 && Array.isArray(s.items) && s.items.every(i=>i && typeof i.id==='string' && typeof i.title==='string' && sectionInfo[i.kind] && typeof i.month==='string' && /^\d{4}-\d{2}$/.test(i.month) && (!i.profile || profiles.some(p=>p.id===i.profile)) && (!i.file || (typeof i.file.id==='string' && typeof i.file.name==='string' && typeof i.file.type==='string')) && (!i.completedDates || (Array.isArray(i.completedDates)&&i.completedDates.every(d=>typeof d==='string'))) && (!i.url || validURL(i.url))) && new Set(s.items.map(i=>i.id)).size===s.items.length; }
+function validState(s) { return s?.version===1 && Array.isArray(s.items) && s.items.every(i=>i && typeof i.id==='string' && typeof i.title==='string' && sectionInfo[i.kind] && typeof i.month==='string' && /^\d{4}-\d{2}$/.test(i.month) && (!i.profile || profiles.some(p=>p.id===i.profile)) && (!i.file || (typeof i.file.id==='string' && typeof i.file.name==='string' && typeof i.file.type==='string')) && (!i.completedDates || (Array.isArray(i.completedDates)&&i.completedDates.every(d=>typeof d==='string'))) && (!i.url || validURL(i.url)) && (i.kind!=='drives'||validURL(i.url))) && new Set(s.items.map(i=>i.id)).size===s.items.length; }
 function validURL(url) { try { return ['https:','http:'].includes(new URL(url).protocol); } catch { return false; } }
 async function commit(next) {
   if(!authenticated)throw Error('Entre na conta antes de salvar.');
@@ -111,9 +112,14 @@ function homeView() {
   const notices=noticeItems();
   return `<div class="page-heading"><div><h1>Visão geral</h1><p>${formatDate(today(),{weekday:'long',day:'numeric',month:'long'})} · Seu planejamento de redes sociais.</p></div><div class="heading-actions">${monthPicker()}${addButton('tasks','Nova tarefa')}</div></div>
   <section class="banner" data-enter aria-label="Seu espaço de criação"><div><span class="eyebrow">Sistema Social Media SMW</span><h2>Seu conteúdo,<br><em>no lugar certo.</em></h2><p>Da primeira ideia à publicação.<br>Organize cada perfil, um mês de cada vez.</p></div><div class="banner-art" aria-hidden="true"><div class="art-orbit"></div><div class="art-card"><small>CONTENT PLANNER</small><strong>smw.</strong><div class="art-lines"><i></i><i></i><i></i><i></i></div></div><div class="art-tag">${icon('check')} Espaço para criar</div></div></section>
+  ${drivesPanel()}
   <div class="stats"><div class="stat"><span class="stat-icon">${icon('calendar')}</span><div><p>Conteúdos programados</p><strong>${scheduled.toString().padStart(2,'0')}</strong></div><span class="stat-caption">no mês selecionado</span></div><div class="stat"><span class="stat-icon">${icon('check')}</span><div><p>Checklist de hoje</p><strong>${done.toString().padStart(2,'0')}<span class="muted" style="font-size:14px"> / ${checklist.length.toString().padStart(2,'0')}</span></strong></div><span class="stat-caption">tarefas concluídas</span></div><div class="stat"><span class="stat-icon">${icon('target')}</span><div><p>Tarefas pendentes</p><strong>${taskPending.toString().padStart(2,'0')}</strong></div><span class="stat-caption">no mês selecionado</span></div></div>
   <div class="dashboard-grid"><section class="panel"><div class="panel-head"><div><h2>Checklist de hoje</h2><p>Um passo de cada vez.</p></div><button class="text-button" data-add="checklist">${icon('plus')} Adicionar</button></div>${checklist.length?checklist.slice(0,3).map(taskRow).join(''):emptyState('checklist',false)}${checklist.length>3?'<a class="text-button" href="#checklist" style="margin:8px 20px">Ver checklist completo →</a>':''}</section><section class="panel"><div class="panel-head"><div><h2>De olho em amanhã</h2><p>${formatDate(today(1),{day:'numeric',month:'long'})}</p></div><button class="text-button" data-add="notices">${icon('plus')} Criar aviso</button></div>${notices.length?notices.slice(0,3).map(noticeRow).join(''):emptyState('notices',false)}${notices.length>3?'<a class="text-button" href="#notices" style="margin:8px 20px">Ver todos os avisos →</a>':''}</section></div>
 `;
+}
+function drivesPanel() {
+  const drives=state.items.filter(item=>item.kind==='drives').sort((a,b)=>a.title.localeCompare(b.title,'pt-BR'));
+  return `<section class="panel drives-panel" aria-labelledby="drives-title"><div class="panel-head"><div><h2 id="drives-title">Drives da equipe</h2><p>Pastas e arquivos para consultar em qualquer mês.</p></div>${addButton('drives')}</div>${drives.length?`<div class="drive-list" tabindex="0" aria-label="Drives salvos">${drives.map(item=>`<article class="drive-row"><span class="drive-icon" aria-hidden="true">${icon('link')}</span><div class="drive-info"><h3>${e(item.title)}</h3>${item.description?`<p>${e(item.description)}</p>`:'<p>Sem descrição.</p>'}</div><div class="drive-actions"><a class="button secondary" href="${e(item.url)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir Drive: ${e(item.title)}">${icon('external')}Abrir Drive</a><button class="icon-button" data-edit="${e(item.id)}" aria-label="Editar Drive: ${e(item.title)}">${icon('edit')}</button><button class="icon-button" data-delete="${e(item.id)}" aria-label="Excluir Drive: ${e(item.title)}">${icon('trash')}</button></div></article>`).join('')}</div>`:'<div class="drives-empty">Adicione links de pastas ou arquivos, com nome e descrição para encontrar tudo depois.</div>'}</section>`;
 }
 function taskRow(item) {return `<div class="task-row ${isComplete(item)?'completed':''}"><input class="check" type="checkbox" data-toggle="${e(item.id)}" aria-label="Concluir ${e(item.title)}" ${isComplete(item)?'checked':''}><div class="task-body"><strong>${e(item.title)}</strong><small>${item.recurring?'Repete diariamente':formatDate(item.date)}${item.description?' · '+e(item.description):''}</small></div><button class="icon-button" data-edit="${e(item.id)}" aria-label="Editar ${e(item.title)}">${icon('edit')}</button><button class="icon-button" data-delete="${e(item.id)}" aria-label="Excluir ${e(item.title)}">${icon('trash')}</button></div>`;}
 function noticeRow(item) {return `<div class="task-row"><span class="notice-date">${formatDate(item.date)}</span><div class="task-body"><strong>${e(item.title)}</strong>${item.description?`<small>${e(item.description)}</small>`:''}</div><button class="icon-button" data-edit="${e(item.id)}" aria-label="Editar ${e(item.title)}">${icon('edit')}</button><button class="icon-button" data-delete="${e(item.id)}" aria-label="Excluir ${e(item.title)}">${icon('trash')}</button></div>`;}
@@ -156,6 +162,11 @@ function openEditor(kind,item=null,date=null) {
   const s=sectionInfo[kind];editorContext={kind,item,profile:item?.profile||route.profile?.id||null};
   $('#dialog-context').textContent=profiles.find(p=>p.id===editorContext.profile)?.name||'Rotina SMW';
   $('#dialog-title').textContent=(item?'Editar ':'Adicionar ')+s.single;
+  if(kind==='drives') {
+    $('#dialog-context').textContent='Drives da equipe';
+    $('#form-fields').innerHTML=field('title','Nome do Drive',item?.title||'','text','required maxlength="160" autocomplete="off"')+field('url','Link do Drive',item?.url||'','url','required placeholder="https://drive.google.com/…"')+`<div class="field"><label for="field-description">Descrição / sobre o que é</label><textarea id="field-description" name="description" rows="4" maxlength="5000">${e(item?.description||'')}</textarea><small>O link será aberto com as permissões de acesso definidas no próprio Google Drive.</small></div>`;
+    $('#form-error').textContent='';$('#save-button').disabled=false;$('#save-button').textContent='Salvar Drive';$('#editor').showModal();return;
+  }
   let fields=field('title',kind==='copies'?'Título da copy':'Título',item?.title||'','text','required maxlength="160" autocomplete="off"');
   const dated=['calendar','scheduled','checklist','notices','tasks'].includes(kind);
   if(dated) {const defaultDate=kind==='notices'?today(1):selectedMonth===today().slice(0,7)?today():selectedMonth+'-01';fields+=`<div class="field-row">${field('date',kind==='notices'?'Data do aviso':'Data',item?.date||date||defaultDate,'date','required')}${['calendar','scheduled'].includes(kind)?field('time','Horário',item?.time||'','time'):field('month','Mês de referência',item?.month||selectedMonth,'month','required')}</div>`;}
@@ -172,11 +183,12 @@ function openEditor(kind,item=null,date=null) {
 $('#item-form').addEventListener('submit',async ev=>{
   ev.preventDefault();const button=$('#save-button');button.disabled=true;button.textContent='Salvando…';$('#form-error').textContent='';let newFileId;
   try {
-    const {kind,item,profile}=editorContext,data=new FormData(ev.target),date=data.get('date')||null,month=data.get('month')||(date?date.slice(0,7):null);
+    const {kind,item,profile}=editorContext,data=new FormData(ev.target),date=data.get('date')||null,month=kind==='drives'?(item?.month||today().slice(0,7)):(data.get('month')||(date?date.slice(0,7):null));
     const title=String(data.get('title')||'').trim();if(!title)throw Error('Preencha o título do item.');
     const url=String(data.get('url')||'').trim();if(url&&!validURL(url))throw Error('Use um link completo começando com https:// ou http://.');
+    if(kind==='drives'&&!url)throw Error('Informe o link do Drive.');
     if(!/^\d{4}-\d{2}$/.test(month))throw Error('Selecione um mês válido.');
-    const next={...item,id:item?.id||crypto.randomUUID(),kind,profile:['checklist','notices','tasks'].includes(kind)?null:profile,title,description:String(data.get('description')||'').trim(),month,date,time:data.get('time')||'',url,status:data.get('status')||item?.status||'pending',recurring:data.has('recurring'),completedDates:item?.completedDates||[]};
+    const next={...item,id:item?.id||crypto.randomUUID(),kind,profile:['checklist','notices','tasks','drives'].includes(kind)?null:profile,title,description:String(data.get('description')||'').trim(),month,date,time:data.get('time')||'',url,status:data.get('status')||item?.status||'pending',recurring:data.has('recurring'),completedDates:item?.completedDates||[]};
     if(kind==='goals'){next.current=Number(data.get('current'));next.target=Number(data.get('target'));next.unit=String(data.get('unit')||'').trim();if(!Number.isFinite(next.current)||!Number.isFinite(next.target)||next.current<0||next.target<=0)throw Error('Informe uma meta maior que zero e um progresso válido.');}
     const file=data.get('file');if(file?.size){if(file.size>50*1024*1024)throw Error('Para arquivos acima de 50 MB, salve um link para o arquivo original.');const expected=kind==='photos'?['image/']:kind==='videos'?['video/']:['image/','video/'];if(!expected.some(type=>file.type.startsWith(type)))throw Error('Selecione um arquivo de imagem ou vídeo compatível com esta área.');newFileId=crypto.randomUUID();await saveFile(newFileId,file);next.file={id:newFileId,name:file.name,type:file.type,size:file.size};}else if(data.has('removeFile'))delete next.file;
     if(['videos','photos'].includes(kind)&&!next.file&&!next.url)throw Error('Anexe um arquivo ou informe o link para acessar o material.');
@@ -184,7 +196,7 @@ $('#item-form').addEventListener('submit',async ev=>{
     if(item?.file&&item.file.id!==next.file?.id)await deleteFile(item.file.id).catch(()=>{});
     $('#editor').close();render();toast('Item salvo na conta.');
   }catch(error){if(newFileId)await deleteFile(newFileId).catch(()=>{});$('#form-error').textContent=error.name==='QuotaExceededError'?'O armazenamento está cheio. Exporte um backup e use links para arquivos grandes.':error.message;}
-  finally{button.disabled=false;button.textContent='Salvar item';}
+  finally{button.disabled=false;button.textContent=editorContext?.kind==='drives'?'Salvar Drive':'Salvar item';}
 });
 function closeEditor() {$('#editor').close();}
 $('#close-dialog').onclick=closeEditor;$('#cancel-dialog').onclick=closeEditor;
@@ -202,7 +214,7 @@ document.addEventListener('click',async ev=>{
   const target=ev.target.closest('[data-add],[data-edit],[data-delete],[data-calendar-date],[data-recorded],[data-published],[data-copy],[data-download],#export-backup');if(!target)return;
   if(target.dataset.add)openEditor(target.dataset.add);
   else if(target.dataset.edit){const item=state.items.find(i=>i.id===target.dataset.edit);if(item)openEditor(item.kind,item)}
-  else if(target.dataset.delete){deletingId=target.dataset.delete;$('#confirm-dialog').showModal()}
+  else if(target.dataset.delete){deletingId=target.dataset.delete;const drive=state.items.find(item=>item.id===deletingId)?.kind==='drives';$('#confirm-title').textContent=drive?'Excluir este link de Drive?':'Excluir este item?';$('#confirm-dialog p').textContent=drive?'O link será removido do sistema. A pasta ou arquivo no Google Drive não será excluído.':'Esta ação remove o item e seus anexos da conta.';$('#confirm-delete').textContent=drive?'Excluir link':'Excluir item';$('#confirm-dialog').showModal()}
   else if(target.dataset.calendarDate)openEditor('calendar',null,target.dataset.calendarDate);
   else if(target.dataset.recorded)toggleItem(target.dataset.recorded,'recorded');
   else if(target.dataset.published)toggleItem(target.dataset.published,'published');

@@ -7,6 +7,7 @@ Painel compacto para a rotina de redes sociais, com login e planejamento sincron
 - Cronograma mensal, copies (✓ gravado / X precisa gravar), vídeos, fotos, ideias, metas e registros de programação.
 - Checklist diário e recorrente, avisos para o próximo dia e tarefas mensais.
 - Exportação e importação de backup completo, preservando arquivos originais.
+- Drives na página inicial: nome, descrição e link editáveis, disponíveis em todos os meses e sincronizados na conta.
 
 ## Acesso e dados
 

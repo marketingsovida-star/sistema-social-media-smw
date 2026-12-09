@@ -20,7 +20,7 @@ create table public.smw_items (
     jsonb_typeof(data) = 'object' and data->>'id' = id::text
     and jsonb_typeof(data->'title') = 'string'
     and octet_length(data::text) <= 524288
-    and data->>'kind' in ('calendar','copies','videos','photos','ideas','goals','scheduled','checklist','notices','tasks')
+    and data->>'kind' in ('calendar','copies','videos','photos','ideas','goals','scheduled','checklist','notices','tasks','drives')
   )
 );
 alter table public.smw_items enable row level security;
