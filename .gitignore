@@ -1,0 +1,8 @@
+.taste-skill/
+shots/
+node_modules/
+test-results/
+*.log
+
+.playwright-cli/
+output/

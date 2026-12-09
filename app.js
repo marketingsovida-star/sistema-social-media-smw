@@ -1,0 +1,218 @@
+'use strict';
+const $ = (s, root = document) => root.querySelector(s);
+const icons = {
+  home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/>',
+  calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18m-12 4h.01M12 15h.01M16 15h.01"/>',
+  check:'<rect x="3" y="3" width="18" height="18" rx="3"/><path d="m7 12 3 3 7-7"/>',
+  bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  arrow:'<path d="M5 12h14m-5-5 5 5-5 5"/>',
+  chevron:'<path d="m9 5 7 7-7 7"/>',
+  edit:'<path d="m15 4 5 5M4 20l5-1L21 7a2.8 2.8 0 0 0-4-4L5 15Z"/>',
+  trash:'<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/>',
+  download:'<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>',
+  backup:'<path d="M4 7h16v14H4zM2 3h20v4H2zM9 12h6"/>',
+  search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',
+  content:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h4"/>',
+  link:'<path d="m10 13 4-4M8 16l-1 1a4 4 0 0 1-6-6l5-5a4 4 0 0 1 6 0m0 2 1-1a4 4 0 0 1 6 6l-5 5a4 4 0 0 1-6 0"/>',
+  external:'<path d="M14 3h7v7m0-7L10 14M10 3H3v18h18v-7"/>',
+  target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+  menu:'<path d="M3 6h18M3 12h18M3 18h18"/>',
+  video:'<rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-3v10l-5-3"/>',
+  photo:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8" cy="8" r="1"/><path d="m3 17 5-5 4 4 4-6 5 7"/>',
+  idea:'<path d="M9 18h6m-6 3h6M8 15a7 7 0 1 1 8 0l-1 3H9Z"/>'
+};
+const icon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name] || icons.content}</svg>`;
+const profiles = [
+  {id:'ig-smw',name:'SMW',initial:'SM',network:'Instagram'},
+  {id:'ig-thiago',name:'Thiago Oficial',initial:'TO',network:'Instagram'},
+  {id:'ig-aline',name:'Aline Oficial',initial:'AO',network:'Instagram'},
+  {id:'ig-sovida',name:'Sovida',initial:'SO',network:'Instagram'},
+  {id:'ig-thiago-reserva',name:'Thiago Reserva',initial:'TR',network:'Instagram'},
+  {id:'ig-aline-reserva',name:'Aline Reserva',initial:'AR',network:'Instagram'},
+  {id:'tt-sovida',name:'Sovida (loja)',initial:'SO',network:'TikTok'},
+  {id:'tt-smw',name:'SMW',initial:'SM',network:'TikTok'}
+];
+const sectionInfo = {
+  calendar:{label:'Cronograma',title:'Cronograma do mês',single:'conteúdo',icon:'calendar',empty:'Organize as publicações do mês.',desc:'Escolha um dia do calendário para planejar o primeiro conteúdo.'},
+  copies:{label:'Copies',title:'Copies prontas',single:'copy',icon:'content',empty:'Suas próximas gravações começam aqui.',desc:'Salve a copy e marque X para gravar ou ✓ quando já estiver gravada.'},
+  videos:{label:'Vídeos',title:'Vídeos prontos',single:'vídeo',icon:'video',empty:'Vídeos prontos para publicar.',desc:'Anexe o arquivo original ou um link para baixar em qualidade.'},
+  photos:{label:'Fotos',title:'Fotos do mês',single:'foto',icon:'photo',empty:'As fotos do mês em um só lugar.',desc:'Anexe uma foto ou adicione o link da sua pasta de imagens.'},
+  ideas:{label:'Ideias',title:'Ideias do mês',single:'ideia',icon:'idea',empty:'Guarde uma ideia para o próximo conteúdo.',desc:'Registre o assunto e o link da referência para consultar depois.'},
+  goals:{label:'Metas',title:'Metas do mês',single:'meta',icon:'target',empty:'O que este perfil quer alcançar?',desc:'Defina uma meta e atualize o progresso durante o mês.'},
+  scheduled:{label:'Programados',title:'Conteúdos programados',single:'conteúdo',icon:'calendar',empty:'Acompanhe o que já está programado.',desc:'Cadastre o conteúdo com a data e o horário da publicação.'},
+  checklist:{title:'Checklist diário',single:'tarefa',icon:'check',empty:'Sua rotina começa com uma tarefa.',desc:'Crie o checklist de hoje ou uma tarefa que se repete diariamente.'},
+  notices:{title:'Avisos para o próximo dia',single:'aviso',icon:'bell',empty:'Tudo em dia por aqui.',desc:'Registre um lembrete para amanhã ou para outra data.'},
+  tasks:{title:'Tarefas do mês',single:'tarefa',icon:'check',empty:'Dê um lugar às tarefas do mês.',desc:'Organize as demandas que precisam acontecer além das publicações.'}
+};
+const STORAGE_KEY = 'smw-social-v1';
+let state = {version:1,items:[]}, storageBroken = false;
+try { const saved = JSON.parse(localStorage.getItem(STORAGE_KEY)); if (saved) { if (!validState(saved)) throw Error('Dados inválidos'); state = saved; } }
+catch { storageBroken = true; }
+let selectedMonth = today().slice(0,7), route = {}, searchTerm = '', statusFilter = '', editorContext = null, deletingId = null;
+const mediaUrls = new Map();
+let mediaDB;
+const dbReady = new Promise((resolve,reject)=>{const request=indexedDB.open('smw-media',1);request.onupgradeneeded=()=>request.result.createObjectStore('files');request.onsuccess=()=>{mediaDB=request.result;resolve(mediaDB)};request.onerror=()=>reject(request.error)});
+dbReady.catch(()=>{});
+function mediaOp(mode, action) { return dbReady.then(db=>new Promise((resolve,reject)=>{const tx=db.transaction('files',mode);const req=action(tx.objectStore('files'));let result;req.onsuccess=()=>{result=req.result};tx.oncomplete=()=>resolve(result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error || Error('Falha no armazenamento'));})); }
+const saveFile=(id,file)=>mediaOp('readwrite',s=>s.put(file,id));
+const getFile=id=>mediaOp('readonly',s=>s.get(id));
+const deleteFile=id=>mediaOp('readwrite',s=>s.delete(id));
+function today(offset=0) { const date=new Date();date.setDate(date.getDate()+offset); return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`; }
+function escapeHTML(v='') { return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+const e=escapeHTML;
+function validState(s) { return s?.version===1 && Array.isArray(s.items) && s.items.every(i=>i && typeof i.id==='string' && typeof i.title==='string' && sectionInfo[i.kind] && typeof i.month==='string' && /^\d{4}-\d{2}$/.test(i.month) && (!i.profile || profiles.some(p=>p.id===i.profile)) && (!i.file || (typeof i.file.id==='string' && typeof i.file.name==='string' && typeof i.file.type==='string')) && (!i.completedDates || (Array.isArray(i.completedDates)&&i.completedDates.every(d=>typeof d==='string'))) && (!i.url || validURL(i.url))) && new Set(s.items.map(i=>i.id)).size===s.items.length; }
+function validURL(url) { try { return ['https:','http:'].includes(new URL(url).protocol); } catch { return false; } }
+function commit(next,recover=false) { if(storageBroken&&!recover)throw Error('Os dados salvos não puderam ser lidos. Importe um backup para recuperar o planejamento antes de salvar novos itens.');localStorage.setItem(STORAGE_KEY,JSON.stringify(next));state=next; }
+function updateItems(items,recover=false) { commit({...state,items},recover); }
+function formatDate(s,options={day:'2-digit',month:'short'}) { return s ? new Date(`${s}T12:00:00`).toLocaleDateString('pt-BR',options) : 'Sem data'; }
+function monthName(month=selectedMonth) { return new Date(`${month}-01T12:00:00`).toLocaleDateString('pt-BR',{month:'long',year:'numeric'}); }
+function toast(message) { const t=$('#toast');t.textContent=message;t.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.classList.remove('show'),4000); }
+function isComplete(item) { return item.kind==='checklist' && item.recurring ? (item.completedDates||[]).includes(today()) : item.status==='done'; }
+function monthlyItems(kind,profile=route.profile?.id) { return state.items.filter(i=>(i.kind===kind||(kind==='scheduled'&&i.kind==='calendar'&&['scheduled','done'].includes(i.status)))&&i.profile===(profile||null)&&i.month===selectedMonth); }
+function dailyItems() { return state.items.filter(i=>i.kind==='checklist' && (i.recurring || i.date===today())); }
+function noticeItems() { return state.items.filter(i=>i.kind==='notices'&&i.date===today(1)); }
+function monthPicker() { return `<input class="month-picker" type="month" id="month-picker" value="${e(selectedMonth)}" aria-label="Mês de planejamento">`; }
+function addButton(kind=route.section||'tasks',label) { return `<button class="button" data-add="${kind}">${icon('plus')}${label||'Adicionar '+sectionInfo[kind].single}</button>`; }
+function emptyState(kind, action=true) {const s=sectionInfo[kind];return `<div class="empty"><div class="empty-icon">${icon(s.icon)}</div><h3>${s.empty}</h3><p>${s.desc}</p>${action?addButton(kind):''}</div>`;}
+function routeFromHash() { const parts=location.hash.slice(1).split('/');const p=profiles.find(p=>p.id===parts[0]);const allowed=p?.network==='TikTok'?['calendar','scheduled','goals']:['calendar','copies','videos','photos','ideas','goals','scheduled'];return p?{page:'profile',profile:p,section:allowed.includes(parts[1])?parts[1]:'calendar'}:{page:['checklist','notices','tasks','backup'].includes(parts[0])?parts[0]:'inicio'}; }
+function renderNavigation() {
+  const navItem=(id,label,ico)=>`<a class="nav-item ${route.page===id?'active':''}" href="#${id}" ${route.page===id?'aria-current="page"':''}>${icon(ico)}${label}</a>`;
+  $('#navigation').innerHTML=navItem('inicio','Visão geral','home')+navItem('checklist','Checklist diário','check')+navItem('notices','Avisos e lembretes','bell')+navItem('tasks','Tarefas do mês','calendar')+['Instagram','TikTok'].map(network=>`<div class="nav-label">${network}<span>${profiles.filter(p=>p.network===network).length.toString().padStart(2,'0')}</span></div>`+profiles.filter(p=>p.network===network).map(p=>`<a class="nav-item ${route.profile?.id===p.id?'active':''}" href="#${p.id}/calendar" ${route.profile?.id===p.id?'aria-current="page"':''}><span class="profile-dot">${p.initial}</span>${p.name}</a>`).join('')).join('');
+  $('#backup-nav').innerHTML=icon('backup')+'Dados e backup';$('#backup-nav').classList.toggle('active',route.page==='backup');
+}
+function render() {
+  for(const url of mediaUrls.values())URL.revokeObjectURL(url);mediaUrls.clear();
+  route=routeFromHash();renderNavigation();
+  $('#breadcrumb').textContent=route.profile?`${route.profile.network} · ${route.profile.name}`:({inicio:'Visão geral',backup:'Dados e backup',checklist:'Checklist diário',notices:'Avisos e lembretes',tasks:'Tarefas do mês'}[route.page]);
+  $('#main').innerHTML=route.page==='inicio'?homeView():route.page==='profile'?profileView():route.page==='backup'?backupView():routineView();
+  if($('#month-picker'))$('#month-picker').addEventListener('change',ev=>{if(/^\d{4}-\d{2}$/.test(ev.target.value)){selectedMonth=ev.target.value;render()}});
+  $('#search')?.addEventListener('input',ev=>{searchTerm=ev.target.value;renderItems()});
+  $('#status-filter')?.addEventListener('change',ev=>{statusFilter=ev.target.value;renderItems()});
+  hydrateMedia();
+}
+function homeView() {
+  const checklist=dailyItems(),done=checklist.filter(isComplete).length;
+  const monthItems=state.items.filter(i=>i.month===selectedMonth);
+  const scheduled=monthItems.filter(i=>['calendar','scheduled'].includes(i.kind)&&i.status==='scheduled').length;
+  const taskPending=monthItems.filter(i=>i.kind==='tasks'&&!isComplete(i)).length;
+  const notices=noticeItems();
+  return `<div class="page-heading"><div><h1>Visão geral</h1><p>${formatDate(today(),{weekday:'long',day:'numeric',month:'long'})} · Seu planejamento de redes sociais.</p></div><div class="heading-actions">${monthPicker()}${addButton('tasks','Nova tarefa')}</div></div>
+  <section class="banner" data-enter aria-label="Seu espaço de criação"><div><span class="eyebrow">Sistema Social Media SMW</span><h2>Seu conteúdo,<br><em>no lugar certo.</em></h2><p>Da primeira ideia à publicação.<br>Organize cada perfil, um mês de cada vez.</p></div><div class="banner-art" aria-hidden="true"><div class="art-orbit"></div><div class="art-card"><small>CONTENT PLANNER</small><strong>smw.</strong><div class="art-lines"><i></i><i></i><i></i><i></i></div></div><div class="art-tag">${icon('check')} Espaço para criar</div></div></section>
+  <div class="stats"><div class="stat"><span class="stat-icon">${icon('calendar')}</span><div><p>Conteúdos programados</p><strong>${scheduled.toString().padStart(2,'0')}</strong></div><span class="stat-caption">no mês selecionado</span></div><div class="stat"><span class="stat-icon">${icon('check')}</span><div><p>Checklist de hoje</p><strong>${done.toString().padStart(2,'0')}<span class="muted" style="font-size:14px"> / ${checklist.length.toString().padStart(2,'0')}</span></strong></div><span class="stat-caption">tarefas concluídas</span></div><div class="stat"><span class="stat-icon">${icon('target')}</span><div><p>Tarefas pendentes</p><strong>${taskPending.toString().padStart(2,'0')}</strong></div><span class="stat-caption">no mês selecionado</span></div></div>
+  <div class="dashboard-grid"><section class="panel"><div class="panel-head"><div><h2>Checklist de hoje</h2><p>Um passo de cada vez.</p></div><button class="text-button" data-add="checklist">${icon('plus')} Adicionar</button></div>${checklist.length?checklist.slice(0,3).map(taskRow).join(''):emptyState('checklist',false)}${checklist.length>3?'<a class="text-button" href="#checklist" style="margin:8px 20px">Ver checklist completo →</a>':''}</section><section class="panel"><div class="panel-head"><div><h2>De olho em amanhã</h2><p>${formatDate(today(1),{day:'numeric',month:'long'})}</p></div><button class="text-button" data-add="notices">${icon('plus')} Criar aviso</button></div>${notices.length?notices.slice(0,3).map(noticeRow).join(''):emptyState('notices',false)}${notices.length>3?'<a class="text-button" href="#notices" style="margin:8px 20px">Ver todos os avisos →</a>':''}</section></div>
+`;
+}
+function taskRow(item) {return `<div class="task-row ${isComplete(item)?'completed':''}"><input class="check" type="checkbox" data-toggle="${e(item.id)}" aria-label="Concluir ${e(item.title)}" ${isComplete(item)?'checked':''}><div class="task-body"><strong>${e(item.title)}</strong><small>${item.recurring?'Repete diariamente':formatDate(item.date)}${item.description?' · '+e(item.description):''}</small></div><button class="icon-button" data-edit="${e(item.id)}" aria-label="Editar ${e(item.title)}">${icon('edit')}</button><button class="icon-button" data-delete="${e(item.id)}" aria-label="Excluir ${e(item.title)}">${icon('trash')}</button></div>`;}
+function noticeRow(item) {return `<div class="task-row"><span class="notice-date">${formatDate(item.date)}</span><div class="task-body"><strong>${e(item.title)}</strong>${item.description?`<small>${e(item.description)}</small>`:''}</div><button class="icon-button" data-edit="${e(item.id)}" aria-label="Editar ${e(item.title)}">${icon('edit')}</button><button class="icon-button" data-delete="${e(item.id)}" aria-label="Excluir ${e(item.title)}">${icon('trash')}</button></div>`;}
+function routineView() {
+  const kind=route.page,s=sectionInfo[kind];
+  const items=kind==='checklist'?dailyItems():kind==='notices'?state.items.filter(i=>i.kind==='notices').sort((a,b)=>(a.date||'').localeCompare(b.date||'')):monthlyItems('tasks',null);
+  return `<div class="page-heading"><div><h1>${kind==='notices'?'Avisos e lembretes':s.title}</h1><p>${kind==='checklist'?'Acompanhe as tarefas de hoje. As recorrentes recomeçam a cada dia.':kind==='notices'?'Prepare o próximo dia e acompanhe os próximos lembretes.':monthName()+' · Demandas e ações do mês.'}</p></div><div class="heading-actions">${kind==='tasks'?monthPicker():''}${addButton(kind)}</div></div><section class="panel content-panel">${items.length?`<div class="panel-head"><h2>${kind==='checklist'?formatDate(today(),{day:'numeric',month:'long'}):kind==='notices'?'Todos os avisos':'Tarefas planejadas'}</h2><span class="item-count">${items.length} ${items.length===1?'item':'itens'}</span></div>${items.map(kind==='notices'?noticeRow:taskRow).join('')}`:emptyState(kind)}</section>`;
+}
+function profileView() {
+  const p=route.profile,s=sectionInfo[route.section],tabs=p.network==='TikTok'?['calendar','scheduled','goals']:['calendar','copies','videos','photos','ideas','goals','scheduled'];
+  return `<div class="page-heading"><div class="profile-header"><span class="large-initial">${p.initial}</span><div><h1>${p.name}</h1><p>${p.network} · Planejamento e conteúdo</p></div></div><div class="heading-actions">${monthPicker()}${addButton()}</div></div><div class="tabs" role="tablist" aria-label="Áreas de ${e(p.name)}">${tabs.map(k=>`<a class="tab" role="tab" href="#${p.id}/${k}" aria-selected="${route.section===k}">${sectionInfo[k].label}</a>`).join('')}</div><div class="toolbar"><div><h2>${s.title}</h2><p class="item-count" style="margin-top:6px">${monthName()}</p></div>${route.section==='calendar'?'':`<div class="search">${icon('search')}<input type="search" class="input" id="search" aria-label="Buscar ${e(s.label.toLowerCase())}" placeholder="Buscar neste mês" value="${e(searchTerm)}"></div>`}</div>${route.section==='copies'?`<div class="toolbar"><span class="item-count">✓ Já foi gravado &nbsp; · &nbsp; X Precisa gravar</span><select class="filter-select" id="status-filter" aria-label="Filtrar gravação"><option value="">Todas as copies</option><option value="pending" ${statusFilter==='pending'?'selected':''}>X Precisa gravar</option><option value="recorded" ${statusFilter==='recorded'?'selected':''}>✓ Já foi gravado</option></select></div>`:''}<div id="items-region">${profileItemsHTML()}</div>`;
+}
+function profileItemsHTML() {
+  let items=monthlyItems(route.section);
+  if(route.section==='calendar')return calendarView(items);
+  const all=items.length;
+  if(searchTerm)items=items.filter(i=>(i.title+' '+(i.description||'')).toLocaleLowerCase('pt-BR').includes(searchTerm.toLocaleLowerCase('pt-BR')));
+  if(route.section==='copies'&&statusFilter)items=items.filter(i=>(i.status||'pending')===statusFilter);
+  return items.length?`<div class="item-grid">${items.sort((a,b)=>(a.date||'').localeCompare(b.date||'')).map(itemCard).join('')}</div>`:`<section class="panel content-panel">${all?'<div class="empty"><div class="empty-icon">'+icon('search')+'</div><h3>Nenhum resultado encontrado.</h3><p>Tente outro termo ou altere o filtro.</p></div>':emptyState(route.section)}</section>`;
+}
+function renderItems() { for(const url of mediaUrls.values())URL.revokeObjectURL(url);mediaUrls.clear();$('#items-region').innerHTML=profileItemsHTML();hydrateMedia(); }
+function itemCard(i) {
+  const copy=i.kind==='copies',done=copy?i.status==='recorded':i.status==='done';
+  const label=copy?(done?'✓ Já foi gravado':'X Precisa gravar'):i.kind==='ideas'?'Referência':i.kind==='photos'?'Foto':i.kind==='videos'?'Vídeo pronto':i.kind==='goals'?'Meta':({scheduled:'Programado',done:'Publicado',pending:'Em planejamento'}[i.status]||'Em planejamento');
+  const target=Number(i.target)||0,current=Number(i.current)||0;
+  return `<article class="item-card"><div class="card-top"><span class="badge ${done?'done':i.status==='scheduled'?'scheduled':''}">${label}</span><div class="card-actions"><button class="icon-button" data-edit="${e(i.id)}" aria-label="Editar ${e(i.title)}">${icon('edit')}</button><button class="icon-button" data-delete="${e(i.id)}" aria-label="Excluir ${e(i.title)}">${icon('trash')}</button></div></div><h3>${e(i.title)}</h3>${i.date?`<div class="item-meta">${icon('calendar')}${formatDate(i.date)}${i.time?' · '+e(i.time):''}</div>`:''}${i.description?`<p class="description">${e(i.description)}</p>`:''}${i.file?`<div class="media-preview" data-media="${e(i.id)}"></div>`:''}${i.kind==='goals'?`<div class="progress" role="progressbar" aria-label="Progresso de ${e(i.title)}" aria-valuemin="0" aria-valuemax="${target}" aria-valuenow="${Math.min(current,target)}"><span style="width:${target?Math.min(100,current/target*100):0}%"></span></div><div class="goal-numbers">${current.toLocaleString('pt-BR')} de ${target.toLocaleString('pt-BR')} ${e(i.unit||'')}</div>`:''}<div class="card-footer">${copy?`<button data-recorded="${e(i.id)}">${done?'X Marcar para gravar':'✓ Marcar como gravado'}</button><button data-copy="${e(i.id)}">Copiar texto</button>`:''}${i.file?`<button data-download="${e(i.id)}">${icon('download')}Baixar original</button>`:''}${i.url&&validURL(i.url)?`<a href="${e(i.url)}" target="_blank" rel="noopener noreferrer">${icon('external')}${i.kind==='videos'?'Abrir arquivo / pasta':'Abrir referência'}</a>`:''}${['scheduled','calendar'].includes(i.kind)?`<button data-published="${e(i.id)}">${i.status==='done'?'Voltar a programado':'✓ Marcar publicado'}</button>`:''}${i.kind==='goals'?`<button data-edit="${e(i.id)}">Atualizar progresso ${icon('arrow')}</button>`:''}</div></article>`;
+}
+function calendarView(items) {
+  const [year,month]=selectedMonth.split('-').map(Number),start=new Date(year,month-1,1).getDay(),days=new Date(year,month,0).getDate();
+  const scheduled=monthlyItems('scheduled').filter(i=>i.kind==='scheduled');
+  let cells=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'].map(d=>`<div class="calendar-label">${d}</div>`).join('');
+  for(let n=0;n<Math.ceil((start+days)/7)*7;n++) { const day=n-start+1;if(day<1||day>days){cells+='<div class="calendar-day blank"></div>';continue}const date=`${selectedMonth}-${String(day).padStart(2,'0')}`;const list=[...items,...scheduled].filter(i=>i.date===date);cells+=`<div class="calendar-day ${date===today()?'today':''}"><button data-calendar-date="${date}" aria-label="Adicionar conteúdo em ${formatDate(date,{day:'numeric',month:'long'})}">${day}</button>${list.map(i=>`<button class="calendar-entry ${i.status==='done'?'done':''}" data-edit="${e(i.id)}">${i.time?e(i.time)+' · ':''}${e(i.title)}</button>`).join('')}</div>`; }
+  const noDate=items.filter(i=>!i.date);
+  return `<div class="calendar">${cells}</div><div class="calendar-legend"><span>Toque no dia para adicionar conteúdo.</span><span>${items.length+scheduled.length} ${items.length+scheduled.length===1?'conteúdo':'conteúdos'} no mês</span></div>${noDate.length?`<div class="section-row"><h2>Conteúdos sem data</h2></div><div class="item-grid">${noDate.map(itemCard).join('')}</div>`:''}`;
+}
+function backupView() {return `<div class="page-heading"><div><h1>Dados e backup</h1><p>Cuide do planejamento e dos arquivos do seu espaço.</p></div></div><div class="storage-note">Os dados e anexos ficam salvos apenas neste navegador e neste aparelho. O site não tem login nem sincronização entre pessoas. Exporte um backup para guardar uma cópia ou levar os dados para outro aparelho.</div><div class="backup-layout"><section class="panel"><h2>Exportar seu planejamento</h2><p>Baixe todos os perfis, tarefas, textos e anexos em um arquivo de backup. Os arquivos originais são preservados, sem compressão.</p><button class="button" id="export-backup">${icon('download')} Exportar backup completo</button><p id="backup-status" role="status"></p></section><section class="panel"><h2>Importar um backup</h2><p>Recupere um backup exportado pelo SMW. Os itens serão adicionados ou atualizados pelo identificador; os demais itens deste navegador serão mantidos.</p><button class="button secondary" type="button" id="import-backup-button">${icon('backup')} Selecionar backup</button><input id="import-backup" type="file" accept="application/json,.json" hidden></section><section class="panel"><h2>Sobre este sistema</h2><p>Sistema Social Media SMW · ${profiles.length} perfis.<br>Os conteúdos programados são registros de planejamento. A publicação nas redes sociais é feita pela equipe nas próprias plataformas.<br>Este site é hospedado gratuitamente no GitHub Pages.</p><span class="item-count">${state.items.length} itens salvos neste navegador.</span></section></div>`;}
+function field(name,label,value='',type='text',extra='') {return `<div class="field"><label for="field-${name}">${label}</label><input id="field-${name}" name="${name}" type="${type}" value="${e(value)}" ${extra}></div>`;}
+function openEditor(kind,item=null,date=null) {
+  const s=sectionInfo[kind];editorContext={kind,item,profile:item?.profile||route.profile?.id||null};
+  $('#dialog-context').textContent=profiles.find(p=>p.id===editorContext.profile)?.name||'Rotina SMW';
+  $('#dialog-title').textContent=(item?'Editar ':'Adicionar ')+s.single;
+  let fields=field('title',kind==='copies'?'Título da copy':'Título',item?.title||'','text','required maxlength="160" autocomplete="off"');
+  const dated=['calendar','scheduled','checklist','notices','tasks'].includes(kind);
+  if(dated) {const defaultDate=kind==='notices'?today(1):selectedMonth===today().slice(0,7)?today():selectedMonth+'-01';fields+=`<div class="field-row">${field('date',kind==='notices'?'Data do aviso':'Data',item?.date||date||defaultDate,'date','required')}${['calendar','scheduled'].includes(kind)?field('time','Horário',item?.time||'','time'):field('month','Mês de referência',item?.month||selectedMonth,'month','required')}</div>`;}
+  else fields+=field('month','Mês de referência',item?.month||selectedMonth,'month','required');
+  fields+=`<div class="field"><label for="field-description">${kind==='copies'?'Texto da copy':'Descrição / observações'}</label><textarea id="field-description" name="description" rows="${kind==='copies'?7:3}" maxlength="50000" ${kind==='copies'?'required':''}>${e(item?.description||'')}</textarea></div>`;
+  if(kind==='copies')fields+=`<div class="field"><label for="field-status">Status da gravação</label><select id="field-status" name="status"><option value="pending" ${item?.status!=='recorded'?'selected':''}>X Precisa gravar</option><option value="recorded" ${item?.status==='recorded'?'selected':''}>✓ Já foi gravado</option></select></div>`;
+  if(['calendar','scheduled'].includes(kind))fields+=`<div class="field"><label for="field-status">Status da publicação</label><select id="field-status" name="status"><option value="pending" ${item?.status==='pending'?'selected':''}>Em planejamento</option><option value="scheduled" ${item?.status==='scheduled'||(!item&&kind==='scheduled')?'selected':''}>Programado</option><option value="done" ${item?.status==='done'?'selected':''}>Publicado</option></select><small>Registro do planejamento. Publique ou programe o conteúdo na própria rede social.</small></div>`;
+  if(kind==='checklist')fields+=`<div class="field"><label><input type="checkbox" name="recurring" ${item?.recurring?'checked':''}> Repetir diariamente</label><small>A tarefa permanece no checklist e sua conclusão é registrada por dia.</small></div>`;
+  if(kind==='goals')fields+=`<div class="field-row">${field('current','Progresso atual',item?.current??0,'number','min="0" step="any" required')}${field('target','Meta desejada',item?.target||'','number','min="0.01" step="any" required')}</div>${field('unit','Unidade (ex.: seguidores)',item?.unit||'','text','maxlength="40"')}`;
+  if(['copies','videos','photos','ideas','calendar','scheduled'].includes(kind))fields+=field('url',kind==='videos'?'Link do arquivo original ou pasta':'Link da referência ou arquivo',item?.url||'','url','placeholder="https://"');
+  if(['videos','photos','calendar','scheduled'].includes(kind))fields+=`<div class="field"><label for="field-file">${item?.file?'Substituir anexo':'Anexar arquivo original'}</label><input id="field-file" name="file" type="file" accept="${kind==='photos'?'image/*':kind==='videos'?'video/*':'image/*,video/*'}"><small>${item?.file?'Anexo atual: '+e(item.file.name)+'. ':''}Salvo neste aparelho, sem compressão. Para vídeos grandes, prefira o link do Drive ou outra pasta.</small>${item?.file?'<label><input type="checkbox" name="removeFile"> Remover o anexo atual</label>':''}</div>`;
+  $('#form-fields').innerHTML=fields;$('#form-error').textContent='';$('#save-button').disabled=false;$('#save-button').textContent='Salvar item';$('#editor').showModal();
+}
+$('#item-form').addEventListener('submit',async ev=>{
+  ev.preventDefault();const button=$('#save-button');button.disabled=true;button.textContent='Salvando…';$('#form-error').textContent='';let newFileId;
+  try {
+    const {kind,item,profile}=editorContext,data=new FormData(ev.target),date=data.get('date')||null,month=date?date.slice(0,7):data.get('month');
+    const title=String(data.get('title')||'').trim();if(!title)throw Error('Preencha o título do item.');
+    const url=String(data.get('url')||'').trim();if(url&&!validURL(url))throw Error('Use um link completo começando com https:// ou http://.');
+    if(!/^\d{4}-\d{2}$/.test(month))throw Error('Selecione um mês válido.');
+    const next={...item,id:item?.id||crypto.randomUUID(),kind,profile:['checklist','notices','tasks'].includes(kind)?null:profile,title,description:String(data.get('description')||'').trim(),month,date,time:data.get('time')||'',url,status:data.get('status')||item?.status||'pending',recurring:data.has('recurring'),completedDates:item?.completedDates||[]};
+    if(kind==='goals'){next.current=Number(data.get('current'));next.target=Number(data.get('target'));next.unit=String(data.get('unit')||'').trim();if(!Number.isFinite(next.current)||!Number.isFinite(next.target)||next.current<0||next.target<=0)throw Error('Informe uma meta maior que zero e um progresso válido.');}
+    const file=data.get('file');if(file?.size){if(file.size>250*1024*1024)throw Error('Para arquivos acima de 250 MB, salve um link para o arquivo original.');const expected=kind==='photos'?['image/']:kind==='videos'?['video/']:['image/','video/'];if(!expected.some(type=>file.type.startsWith(type)))throw Error('Selecione um arquivo de imagem ou vídeo compatível com esta área.');newFileId=crypto.randomUUID();await saveFile(newFileId,file);next.file={id:newFileId,name:file.name,type:file.type,size:file.size};}else if(data.has('removeFile'))delete next.file;
+    if(['videos','photos'].includes(kind)&&!next.file&&!next.url)throw Error('Anexe um arquivo ou informe o link para acessar o material.');
+    updateItems(item?state.items.map(i=>i.id===item.id?next:i):[...state.items,next]);
+    if(item?.file&&item.file.id!==next.file?.id)await deleteFile(item.file.id).catch(()=>{});
+    $('#editor').close();render();toast('Item salvo neste navegador.');
+  }catch(error){if(newFileId)await deleteFile(newFileId).catch(()=>{});$('#form-error').textContent=error.name==='QuotaExceededError'?'O armazenamento está cheio. Exporte um backup e use links para arquivos grandes.':error.message;}
+  finally{button.disabled=false;button.textContent='Salvar item';}
+});
+function closeEditor() {$('#editor').close();}
+$('#close-dialog').onclick=closeEditor;$('#cancel-dialog').onclick=closeEditor;
+$('#cancel-delete').onclick=()=>$('#confirm-dialog').close();
+$('#confirm-delete').onclick=async()=>{try{const item=state.items.find(i=>i.id===deletingId);updateItems(state.items.filter(i=>i.id!==deletingId));if(item?.file)await deleteFile(item.file.id).catch(()=>{});$('#confirm-dialog').close();render();toast('Item excluído.');}catch{toast('Não foi possível excluir. Verifique o armazenamento.')}};
+async function hydrateMedia() {
+  const elements=[...document.querySelectorAll('[data-media]')];
+  for(const element of elements) {const item=state.items.find(i=>i.id===element.dataset.media);if(!item?.file)continue;try{const file=await getFile(item.file.id);if(!element.isConnected)continue;if(!file){element.textContent='Anexo indisponível neste navegador. Importe o backup completo.';continue}const url=URL.createObjectURL(file);mediaUrls.set(item.id,url);let media;if(item.file.type.startsWith('image/')){media=document.createElement('img');media.alt=item.title;media.loading='lazy';}else if(item.file.type.startsWith('video/')){media=document.createElement('video');media.controls=true;media.preload='metadata';}else{element.textContent=item.file.name;continue}media.src=url;element.replaceChildren(media);}catch{if(element.isConnected)element.textContent='Não foi possível carregar o anexo.'}}
+}
+async function downloadItem(id) {const item=state.items.find(i=>i.id===id);if(!item?.file)return;try{const file=await getFile(item.file.id);if(!file)throw Error('Arquivo indisponível neste navegador. Importe o backup com anexos.');downloadBlob(file,item.file.name);}catch(error){toast(error.message)}}
+function downloadBlob(blob,name) {const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
+function toggleItem(id,property='status') {try{updateItems(state.items.map(i=>{if(i.id!==id)return i;if(property==='recorded')return {...i,status:i.status==='recorded'?'pending':'recorded'};if(property==='published')return {...i,status:i.status==='done'?'scheduled':'done'};if(i.recurring){const dates=i.completedDates||[];return {...i,completedDates:dates.includes(today())?dates.filter(d=>d!==today()):[...dates,today()]}}return {...i,status:isComplete(i)?'pending':'done'}}));render();}catch{toast('Não foi possível salvar a alteração.');render()}}
+document.addEventListener('click',async ev=>{
+  if(ev.target.closest('#import-backup-button')) { $('#import-backup').click(); return; }
+  const target=ev.target.closest('[data-add],[data-edit],[data-delete],[data-calendar-date],[data-recorded],[data-published],[data-copy],[data-download],#export-backup');if(!target)return;
+  if(target.dataset.add)openEditor(target.dataset.add);
+  else if(target.dataset.edit){const item=state.items.find(i=>i.id===target.dataset.edit);if(item)openEditor(item.kind,item)}
+  else if(target.dataset.delete){deletingId=target.dataset.delete;$('#confirm-dialog').showModal()}
+  else if(target.dataset.calendarDate)openEditor('calendar',null,target.dataset.calendarDate);
+  else if(target.dataset.recorded)toggleItem(target.dataset.recorded,'recorded');
+  else if(target.dataset.published)toggleItem(target.dataset.published,'published');
+  else if(target.dataset.download)await downloadItem(target.dataset.download);
+  else if(target.dataset.copy){const item=state.items.find(i=>i.id===target.dataset.copy);try{await navigator.clipboard.writeText(item.description||item.title);toast('Texto da copy copiado.')}catch{toast('Não foi possível copiar. Abra a edição para selecionar o texto.')}}
+  else if(target.id==='export-backup')await exportBackup(target);
+});
+document.addEventListener('change',ev=>{if(ev.target.dataset.toggle)toggleItem(ev.target.dataset.toggle);if(ev.target.id==='import-backup'&&ev.target.files[0])importBackup(ev.target.files[0]);});
+async function blobToDataURL(blob){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);reader.readAsDataURL(blob)})}
+async function exportBackup(button) {button.disabled=true;const status=$('#backup-status');status.textContent='Preparando dados e anexos…';try{const snapshot=JSON.parse(JSON.stringify(state)),media=[];for(const item of snapshot.items){if(item.file){const file=await getFile(item.file.id);if(!file)throw Error(`O anexo de “${item.title}” está indisponível. Restaure ou remova esse anexo antes de exportar.`);media.push({id:item.file.id,data:await blobToDataURL(file)})}}const backup={...snapshot,exportedAt:new Date().toISOString(),app:'Sistema Social Media SMW',media};downloadBlob(new Blob([JSON.stringify(backup)],{type:'application/json'}),`smw-backup-${today()}.json`);status.textContent=`Backup preparado: ${snapshot.items.length} itens e ${media.length} anexos. Guarde o arquivo baixado.`;}catch(error){status.textContent=error.message;}finally{button.disabled=false}}
+async function importBackup(file) {
+  const created=[];try{const backup=JSON.parse(await file.text());if(!validState(backup)||!Array.isArray(backup.media))throw Error('Este arquivo não é um backup válido do SMW.');
+    // Use new media IDs so a failed import cannot overwrite existing attachments.
+    const remapped=new Map(),media=backup.media;
+    for(const item of backup.items){if(item.file){const entry=media.find(m=>m.id===item.file.id);if(!entry||typeof entry.data!=='string'||!/^data:(image|video)\/[a-zA-Z0-9.+-]+;base64,/.test(entry.data))throw Error('O backup contém um anexo ausente ou incompatível.');if(!remapped.has(entry.id)){const response=await fetch(entry.data),blob=await response.blob();if(blob.size>250*1024*1024)throw Error('Um anexo excede o limite de 250 MB.');const id=crypto.randomUUID();await saveFile(id,blob);created.push(id);remapped.set(entry.id,id)}item.file={...item.file,id:remapped.get(entry.id)};}}
+    const merged=new Map(state.items.map(i=>[i.id,i]));for(const item of backup.items)merged.set(item.id,item);const obsolete=state.items.filter(i=>backup.items.some(b=>b.id===i.id)&&i.file).map(i=>i.file.id);updateItems([...merged.values()],true);storageBroken=false;for(const id of obsolete)await deleteFile(id).catch(()=>{});render();toast(`Backup importado: ${backup.items.length} itens.`);
+  }catch(error){for(const id of created)await deleteFile(id).catch(()=>{});toast(error.name==='QuotaExceededError'?'Espaço insuficiente para os anexos do backup.':error.message)}finally{const input=$('#import-backup');if(input)input.value='';}
+}
+$('#menu-toggle').innerHTML=icon('menu');$('#menu-toggle').onclick=()=>setMenu(!$('#sidebar').classList.contains('open'));$('#scrim').onclick=()=>setMenu(false);
+function setMenu(open){$('#sidebar').classList.toggle('open',open);$('#scrim').classList.toggle('open',open);$('#sidebar').inert=window.matchMedia('(max-width:850px)').matches&&!open;$('#menu-toggle').setAttribute('aria-expanded',String(open));$('#menu-toggle').setAttribute('aria-label',open?'Fechar menu':'Abrir menu');}
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape')setMenu(false)});
+$('#sidebar').addEventListener('click',ev=>{if(ev.target.closest('a'))setMenu(false)});
+window.addEventListener('hashchange',()=>{searchTerm='';statusFilter='';render();window.scrollTo(0,0);});
+window.addEventListener('storage',ev=>{if(ev.key===STORAGE_KEY){try{const next=JSON.parse(ev.newValue);if(validState(next)){state=next;render();toast('Dados atualizados por outra aba.')}}catch{}}});
+window.matchMedia('(max-width:850px)').addEventListener('change',()=>setMenu(false));setMenu(false);
+render();if(storageBroken)toast('Não foi possível ler os dados salvos. Importe seu backup antes de criar novos itens.');
