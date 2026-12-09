@@ -1,4 +1,4 @@
-import { cloud, loginEmail, AccountStore } from './cloud.js';
+import { cloud, loginEmail, AccountStore } from './cloud.js?v=20261209-auth1';
 'use strict';
 const $ = (s, root = document) => root.querySelector(s);
 const icons = {

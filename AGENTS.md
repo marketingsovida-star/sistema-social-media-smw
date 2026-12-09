@@ -25,3 +25,5 @@ O aplicativo agora usa Supabase Auth, dados com RLS e bucket privado em projeto 
 Novos conteúdos ficam na conta, sincronizados entre aparelhos. localStorage/IndexedDB são usados para sessão e migração da versão antiga. Preservar o controle de versões das linhas para evitar sobreposição de edições concorrentes. Nenhuma operação pode aparecer como salva antes da confirmação do servidor.
 
 Após uma alteração solicitada e verificada, faça commit, push para `main` e confirme a publicação no GitHub Pages. Não é necessário pedir novamente a autorização de publicação já dada pelo usuário.
+
+Atualizar os parâmetros de versão dos assets em `index.html` e das importações em `app.js` / `cloud.js` quando esses arquivos mudarem, para evitar mistura de versões em navegadores com cache. Ao atualizar o SDK, manter a versão da importação alinhada ao lockfile.

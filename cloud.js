@@ -1,4 +1,4 @@
-import { createClient } from './vendor/supabase.js';
+import { createClient } from './vendor/supabase.js?v=2.120.0';
 
 // Public project configuration. Permissions are enforced by the database, not this key.
 export const cloud = createClient('https://tdkxexkctpswzoyagqcj.supabase.co', 'sb_publishable_j-rKJIPGPTd1-JXyhnPH1A_X1b2JHj0', {
