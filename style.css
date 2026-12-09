@@ -26,3 +26,19 @@
 @media(max-width:850px){main{min-height:calc(100svh - 110px)}}
 
 .home-routine-list.home-checklist-list{max-height:none;overflow:visible}.dashboard-grid{align-items:start}
+
+/* Calendar entries stay inside their day; only the date uses the circular button. */
+.calendar-day{height:108px;min-height:108px;min-width:0;padding:6px;overflow:hidden;display:flex;flex-direction:column;gap:4px}
+.calendar-day>.calendar-date{width:24px;height:24px;min-height:24px;flex-shrink:0;border-radius:50%;padding:0}
+.calendar-events{display:flex;flex-direction:column;gap:3px;min-width:0;overflow:hidden}
+.calendar-events .calendar-entry{display:flex;align-items:center;width:100%;height:20px;min-height:20px;flex-shrink:0;margin:0;padding:0 6px;border-radius:4px;text-align:left;font-size:11px;white-space:nowrap;overflow:hidden}
+.calendar-entry-title{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:16px}
+.calendar-events .calendar-entry:hover{background:#ebccd9}
+.calendar-events .calendar-entry.done:hover{background:#dcebe1}
+.calendar-more{display:block;width:100%;height:20px;min-height:20px;flex-shrink:0;padding:0 4px;border-radius:4px;background:var(--wine);color:white;font-size:10px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.calendar-more:hover{background:#7a2845}.calendar-more-small{display:none}
+#day-agenda{width:700px}#day-agenda-count{font-size:12px;margin-top:8px}
+.day-agenda-row{display:flex;align-items:flex-start;gap:16px;padding:18px 0;border-bottom:1px solid var(--line)}
+.day-agenda-row:first-child{padding-top:0}.day-agenda-body{flex:1;min-width:0}.day-agenda-row h3{font-size:15px;line-height:1.5;overflow-wrap:anywhere;margin-top:8px}.day-agenda-meta{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted)}
+.day-agenda-description{font-size:12px;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere;margin-top:8px}.day-agenda-row>.button{min-height:34px;padding:0 12px}
+@media(max-width:600px){.calendar-day{padding:3px;height:108px;min-height:108px}.calendar-events .calendar-entry{padding:0 3px;font-size:10px}.calendar-more-wide{display:none}.calendar-more-small{display:inline}.calendar-legend{flex-wrap:wrap;gap:6px 12px}#day-agenda .dialog-actions{flex-wrap:wrap}#day-agenda .dialog-actions .button{white-space:normal;padding:8px 12px}.day-agenda-row{gap:8px}}

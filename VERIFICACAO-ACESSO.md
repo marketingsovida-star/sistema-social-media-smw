@@ -49,3 +49,9 @@ As prévias do alerta e da lista de atrasos foram produzidas com dados de exempl
 ## Checklist completo na página inicial
 
 Removidos o limite de três itens, o atalho de checklist completo e a rolagem interna desse painel. Verificação visual em navegador com dados locais de exemplo: sete tarefas exibidas, expansão para dez após atualização e ausência de altura máxima ou rolagem interna em 1440x900, 1024x700 e 390x844. Os dados de exemplo não foram enviados ao servidor.
+
+## Agenda organizada por dia
+
+Corrigida a regra de estilo que aplicava o tamanho circular da data aos títulos das tarefas. As células mantêm 108 px de altura e exibem até três títulos em uma linha, com reticências. Dias com mais itens mostram dois títulos e um botão vinho com a contagem, abrindo todos os itens do dia em uma janela com edição e inclusão na data correta.
+
+Nove testes de domínio passaram. No navegador real, com dados de exemplo interceptados e escrita bloqueada: título simples, títulos longos com/sem espaços, dia com sete itens, lista completa, edição de tarefa/conteúdo, inclusão com data correta e fechamento por Escape. Medidas em 1440, 390 e 320 px confirmaram células de altura igual, títulos em uma linha, ausência de sobreposição e de rolagem horizontal. Nenhum registro fictício foi enviado à conta.

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {routineDayKey,checklistItemsForDay,completeOnDay,profileRoutineItemsForMonth,routineOccursOnDay,isOverdue,overdueItems} from '../routine.js';
+import {routineDayKey,checklistItemsForDay,completeOnDay,profileRoutineItemsForMonth,routineOccursOnDay,calendarItemsForDay,isOverdue,overdueItems} from '../routine.js';
 
 test('the team day rolls over at midnight in São Paulo, including month and year changes',()=>{
   assert.equal(routineDayKey(new Date('2026-12-10T02:59:59Z')),'2026-12-09');
@@ -78,4 +78,20 @@ test('recurring profile tasks appear on each scheduled day with the correct dail
   assert.equal(routineOccursOnDay(item,'2026-12-16'),true);
   assert.equal(completeOnDay(item,'2026-12-16'),true);
   assert.equal(completeOnDay(item,'2026-12-17'),false);
+});
+
+
+test('calendar day combines content and tasks only for its profile and date without duplicate recurrence',()=>{
+ const items=[
+  {id:'task',kind:'tasks',profile:'ig-smw',date:'2026-12-10',title:'Posts de natal'},
+  {id:'post',kind:'calendar',profile:'ig-smw',date:'2026-12-10',title:'Post',time:'10:00'},
+  {id:'scheduled',kind:'scheduled',profile:'ig-smw',date:'2026-12-10',title:'Vídeo',time:'12:00'},
+  {id:'daily',kind:'checklist',recurring:true,profile:'ig-smw',date:'2026-12-01',title:'Diária'},
+  {id:'other',kind:'tasks',profile:'tt-smw',date:'2026-12-10',title:'Outro perfil'},
+  {id:'general',kind:'tasks',date:'2026-12-10',title:'Geral'},
+  {id:'tomorrow',kind:'tasks',profile:'ig-smw',date:'2026-12-11',title:'Amanhã'},
+  {id:'copy',kind:'copies',profile:'ig-smw',date:'2026-12-10',title:'Copy'}
+ ];
+ assert.deepEqual(calendarItemsForDay(items,'ig-smw','2026-12-10').map(i=>i.id),['daily','task','post','scheduled']);
+ assert.equal(items.length,8);
 });

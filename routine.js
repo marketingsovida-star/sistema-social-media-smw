@@ -37,3 +37,9 @@ export function profileRoutineItemsForMonth(items,profileId,month) {
   return items.filter(item=>isRoutineItem(item)&&item.profile===profileId&&
     ((item.kind==='checklist'&&item.recurring)?(!item.date||item.date.slice(0,7)<=month):item.date?.slice(0,7)===month));
 }
+
+export function calendarItemsForDay(items,profileId,day) {
+  return items.filter(item=>item.profile===profileId&&
+    (isRoutineItem(item)?routineOccursOnDay(item,day):['calendar','scheduled'].includes(item.kind)&&item.date===day))
+    .sort((a,b)=>(a.time||'').localeCompare(b.time||'')||a.title.localeCompare(b.title,'pt-BR'));
+}

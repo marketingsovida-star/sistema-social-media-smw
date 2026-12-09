@@ -1,5 +1,5 @@
-import { cloud, loginEmail, AccountStore } from './cloud.js?v=20261209-checklist-full1';
-import { routineDayKey, completeOnDay, checklistItemsForDay, isRoutineItem, routineOccursOnDay, profileRoutineItemsForMonth, isOverdue, overdueItems } from './routine.js?v=20261209-checklist-full1';
+import { cloud, loginEmail, AccountStore } from './cloud.js?v=20261209-agenda1';
+import { routineDayKey, completeOnDay, checklistItemsForDay, isRoutineItem, routineOccursOnDay, profileRoutineItemsForMonth, isOverdue, overdueItems, calendarItemsForDay } from './routine.js?v=20261209-agenda1';
 'use strict';
 const $ = (s, root = document) => root.querySelector(s);
 const icons = {
@@ -54,7 +54,7 @@ let authenticated=false, refreshing=false, syncTimer=null, signingIn=false;
 let state = {version:1,items:[]}, legacyState=null, storageBroken = false;
 try { const saved = JSON.parse(localStorage.getItem(STORAGE_KEY)); if (saved) { if (!validState(saved)) throw Error('Dados inválidos'); legacyState = saved; } }
 catch { storageBroken = true; }
-let selectedMonth = today().slice(0,7), renderedDay=today(), route = {}, searchTerm = '', statusFilter = '', editorContext = null, deletingId = null, focusOverdueRequested=location.hash==='#tasks/atrasadas';
+let selectedMonth = today().slice(0,7), renderedDay=today(), route = {}, searchTerm = '', statusFilter = '', editorContext = null, deletingId = null, focusOverdueRequested=location.hash==='#tasks/atrasadas', dayAgendaDate=null;
 const mediaUrls = new Map();
 let mediaDB;
 const dbReady = new Promise((resolve,reject)=>{const request=indexedDB.open('smw-media',1);request.onupgradeneeded=()=>request.result.createObjectStore('files');request.onsuccess=()=>{mediaDB=request.result;resolve(mediaDB)};request.onerror=()=>reject(request.error)});
@@ -164,7 +164,13 @@ function calendarView(items) {
   const scheduled=monthlyItems('scheduled').filter(i=>i.kind==='scheduled');
   const tasks=profileRoutineItemsForMonth(state.items,route.profile.id,selectedMonth);
   let cells=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'].map(d=>`<div class="calendar-label">${d}</div>`).join('');
-  for(let n=0;n<Math.ceil((start+days)/7)*7;n++) { const day=n-start+1;if(day<1||day>days){cells+='<div class="calendar-day blank"></div>';continue}const date=`${selectedMonth}-${String(day).padStart(2,'0')}`;const list=[...items,...scheduled,...tasks].filter(i=>isRoutineItem(i)?routineOccursOnDay(i,date):i.date===date);cells+=`<div class="calendar-day ${date===today()?'today':''}"><button data-calendar-date="${date}" aria-label="Adicionar conteúdo em ${formatDate(date,{day:'numeric',month:'long'})}">${day}</button>${list.map(i=>`<button class="calendar-entry ${isRoutineItem(i)?'routine-entry ':''}${completeOnDay(i,date)?'done':''}" data-edit="${e(i.id)}">${isRoutineItem(i)?'Tarefa · ':i.time?e(i.time)+' · ':''}${e(i.title)}</button>`).join('')}</div>`; }
+  for(let n=0;n<Math.ceil((start+days)/7)*7;n++) {
+    const day=n-start+1;
+    if(day<1||day>days){cells+='<div class="calendar-day blank"></div>';continue;}
+    const date=selectedMonth+'-'+String(day).padStart(2,'0'),list=calendarItemsForDay(state.items,route.profile.id,date);
+    const crowded=list.length>3,visible=crowded?list.slice(0,2):list;
+    cells+=`<div class="calendar-day ${date===today()?'today':''}" data-day="${date}"><button class="calendar-date" data-calendar-date="${date}" aria-label="Adicionar conteúdo em ${formatDate(date,{day:'numeric',month:'long'})}">${day}</button><div class="calendar-events">${visible.map(item=>`<button class="calendar-entry ${isRoutineItem(item)?'routine-entry ':''}${completeOnDay(item,date)?'done':''}" data-edit="${e(item.id)}" title="${e(item.title)}" aria-label="Abrir ${e(item.title)}"><span class="calendar-entry-title">${e(item.title)}</span></button>`).join('')}${crowded?`<button class="calendar-more" data-day-agenda="${date}" aria-label="Ver todas as tarefas do dia ${formatDate(date,{day:'numeric',month:'long'})}: ${list.length} itens"><span class="calendar-more-wide">Ver todas · ${list.length}</span><span class="calendar-more-small">+${list.length-visible.length}</span></button>`:''}</div></div>`;
+  }
   const noDate=items.filter(i=>!i.date);
   return `<div class="calendar">${cells}</div><div class="calendar-legend"><span>Toque no dia para adicionar conteúdo.</span><span>${items.length+scheduled.length} conteúdos · ${tasks.length} ${tasks.length===1?'tarefa vinculada':'tarefas vinculadas'}</span></div>${noDate.length?`<div class="section-row"><h2>Conteúdos sem data</h2></div><div class="item-grid">${noDate.map(itemCard).join('')}</div>`:''}`;
 }
@@ -221,6 +227,19 @@ $('#item-form').addEventListener('submit',async ev=>{
   }catch(error){if(newFileId)await deleteFile(newFileId).catch(()=>{});$('#form-error').textContent=error.name==='QuotaExceededError'?'O armazenamento está cheio. Exporte um backup e use links para arquivos grandes.':error.message;}
   finally{button.disabled=false;button.textContent=editorContext?.kind==='drives'?'Salvar Drive':'Salvar item';}
 });
+function openDayAgenda(date) {
+  if(!route.profile||!/^\d{4}-\d{2}-\d{2}$/.test(date))return;
+  dayAgendaDate=date;
+  const items=calendarItemsForDay(state.items,route.profile.id,date);
+  $('#day-agenda-context').textContent=route.profile.network+' · '+route.profile.name;
+  $('#day-agenda-title').textContent='Tarefas de '+formatDate(date,{day:'numeric',month:'long'});
+  $('#day-agenda-count').textContent=items.length+' '+(items.length===1?'item neste dia':'itens neste dia');
+  $('#day-agenda-items').innerHTML=items.map(item=>`<article class="day-agenda-row"><div class="day-agenda-body"><div class="day-agenda-meta"><span class="badge ${completeOnDay(item,date)?'done':''}">${completeOnDay(item,date)?'Concluído':isRoutineItem(item)?'Tarefa':'Conteúdo'}</span>${item.time?'<span>'+e(item.time)+'</span>':''}</div><h3>${e(item.title)}</h3>${item.description?'<p class="day-agenda-description">'+e(item.description)+'</p>':''}${taskResources(item)}</div><button class="button secondary" data-edit="${e(item.id)}" aria-label="Editar ${e(item.title)}">Editar</button></article>`).join('');
+  $('#day-agenda').showModal();
+}
+$('#close-day-agenda').onclick=$('#done-day-agenda').onclick=()=>$('#day-agenda').close();
+$('#day-agenda').addEventListener('close',()=>{dayAgendaDate=null;$('#day-agenda-items').replaceChildren();});
+$('#add-day-content').onclick=()=>{const date=dayAgendaDate;$('#day-agenda').close();if(date)openEditor('calendar',null,date);};
 function closeEditor() {$('#editor').close();}
 $('#close-dialog').onclick=closeEditor;$('#cancel-dialog').onclick=closeEditor;
 $('#cancel-delete').onclick=()=>$('#confirm-dialog').close();
@@ -234,11 +253,12 @@ function downloadBlob(blob,name) {const url=URL.createObjectURL(blob),a=document
 async function toggleItem(id,property='status') {try{await updateItems(state.items.map(i=>{if(i.id!==id)return i;if(property==='recorded')return {...i,status:i.status==='recorded'?'pending':'recorded'};if(property==='published')return {...i,status:i.status==='done'?'scheduled':'done'};if(i.kind==='checklist'&&i.recurring){const dates=i.completedDates||[];return {...i,completedDates:dates.includes(today())?dates.filter(d=>d!==today()):[...dates,today()]}}return {...i,status:isComplete(i)?'pending':'done'}}));render();}catch(error){toast(error.message);render()}}
 document.addEventListener('click',async ev=>{
   if(ev.target.closest('#import-backup-button')) { $('#import-backup').click(); return; }
-  const target=ev.target.closest('[data-add],[data-edit],[data-delete],[data-calendar-date],[data-recorded],[data-published],[data-copy],[data-download],#export-backup');if(!target)return;
+  const target=ev.target.closest('[data-add],[data-edit],[data-delete],[data-calendar-date],[data-day-agenda],[data-recorded],[data-published],[data-copy],[data-download],#export-backup');if(!target)return;
   if(target.dataset.add)openEditor(target.dataset.add);
-  else if(target.dataset.edit){const item=state.items.find(i=>i.id===target.dataset.edit);if(item)openEditor(item.kind,item)}
+  else if(target.dataset.edit){const item=state.items.find(i=>i.id===target.dataset.edit);if(item){$('#day-agenda').close();openEditor(item.kind,item)}}
   else if(target.dataset.delete){deletingId=target.dataset.delete;const drive=state.items.find(item=>item.id===deletingId)?.kind==='drives';$('#confirm-title').textContent=drive?'Excluir este link de Drive?':'Excluir este item?';$('#confirm-dialog p').textContent=drive?'O link será removido do sistema. A pasta ou arquivo no Google Drive não será excluído.':'Esta ação remove o item e seus anexos da conta.';$('#confirm-delete').textContent=drive?'Excluir link':'Excluir item';$('#confirm-dialog').showModal()}
   else if(target.dataset.calendarDate)openEditor('calendar',null,target.dataset.calendarDate);
+  else if(target.dataset.dayAgenda)openDayAgenda(target.dataset.dayAgenda);
   else if(target.dataset.recorded)toggleItem(target.dataset.recorded,'recorded');
   else if(target.dataset.published)toggleItem(target.dataset.published,'published');
   else if(target.dataset.download)await downloadItem(target.dataset.download);
@@ -266,16 +286,16 @@ function setSyncStatus(message,mode='saved') {
 function lockAccount() {
   authenticated=false;clearInterval(syncTimer);syncTimer=null;account.clear();state={version:1,items:[]};
   for(const url of mediaUrls.values())URL.revokeObjectURL(url);mediaUrls.clear();
-  $('#editor').close();$('#confirm-dialog').close();$('#main').replaceChildren();setMenu(false);
+  $('#editor').close();$('#confirm-dialog').close();$('#day-agenda').close();$('#day-agenda-items').replaceChildren();dayAgendaDate=null;$('#main').replaceChildren();setMenu(false);
   $('#app-view').hidden=true;$('#login-view').hidden=false;$('#login-button').disabled=false;$('#login-button').textContent='Entrar na conta';
   $('#login-password').type='password';$('#show-password').textContent='Mostrar';$('#show-password').setAttribute('aria-label','Mostrar senha');$('#show-password').setAttribute('aria-pressed','false');
   document.title='Sistema Social Media SMW';
 }
 async function refreshFromCloud(manual=false) {
   // Date-based views must also update at midnight when the stored data has not changed.
-  if(authenticated&&renderedDay!==today()&&!$('#editor').open&&!$('#confirm-dialog').open)render();
+  if(authenticated&&renderedDay!==today()&&!$('#editor').open&&!$('#confirm-dialog').open&&!$('#day-agenda').open)render();
   if(!authenticated||refreshing||account.reading||account.writing)return;
-  if($('#editor').open||$('#confirm-dialog').open){if(manual)toast('Feche a edição para atualizar o planejamento.');return;}
+  if($('#editor').open||$('#confirm-dialog').open||$('#day-agenda').open){if(manual)toast('Feche a edição para atualizar o planejamento.');return;}
   refreshing=true;
   try {
     const next=await account.read();if(!authenticated)return;
@@ -336,7 +356,7 @@ window.addEventListener('online',()=>refreshFromCloud());
 document.addEventListener('click',async event=>{const button=event.target.closest('#migrate-local');if(!button)return;button.disabled=true;try{await migrateLegacyData();render();}catch(error){toast(error.message);}finally{button.disabled=false;}});
 document.addEventListener('keydown',ev=>{if(ev.key==='Escape')setMenu(false)});
 $('#sidebar').addEventListener('click',ev=>{if(ev.target.closest('a'))setMenu(false)});
-window.addEventListener('hashchange',()=>{searchTerm='';statusFilter='';focusOverdueRequested=location.hash==='#tasks/atrasadas';render();if(!route.overdueOnly)window.scrollTo(0,0);});
+window.addEventListener('hashchange',()=>{$('#day-agenda').close();searchTerm='';statusFilter='';focusOverdueRequested=location.hash==='#tasks/atrasadas';render();if(!route.overdueOnly)window.scrollTo(0,0);});
 
 window.matchMedia('(max-width:850px)').addEventListener('change',()=>setMenu(false));setMenu(false);
 initializeAuthentication();

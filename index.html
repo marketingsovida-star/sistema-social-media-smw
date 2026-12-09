@@ -11,7 +11,7 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261209-checklist-full1"><script type="module" src="app.js?v=20261209-checklist-full1"></script>
+  <link rel="stylesheet" href="style.css?v=20261209-agenda1"><script type="module" src="app.js?v=20261209-agenda1"></script>
 </head>
 <body>
   <section id="login-view" class="login-view" aria-labelledby="login-title">
@@ -34,6 +34,7 @@
   </div>
   <dialog id="editor" aria-labelledby="dialog-title"><form id="item-form"><div class="dialog-heading"><div><span class="eyebrow" id="dialog-context"></span><h2 id="dialog-title">Adicionar item</h2></div><button type="button" class="icon-button" id="close-dialog" aria-label="Fechar formulário">×</button></div><div id="form-fields"></div><p id="form-error" class="error" role="alert"></p><div class="dialog-actions"><button type="button" class="button secondary" id="cancel-dialog">Cancelar</button><button type="submit" class="button" id="save-button">Salvar item</button></div></form></dialog>
   <dialog id="confirm-dialog" aria-labelledby="confirm-title"><h2 id="confirm-title">Excluir este item?</h2><p>Esta ação remove o item e seus anexos da conta.</p><div class="dialog-actions"><button class="button secondary" id="cancel-delete">Cancelar</button><button class="button" id="confirm-delete">Excluir item</button></div></dialog>
+  <dialog id="day-agenda" aria-labelledby="day-agenda-title"><div class="dialog-heading"><div><span class="eyebrow" id="day-agenda-context"></span><h2 id="day-agenda-title">Tarefas do dia</h2><p id="day-agenda-count" class="muted"></p></div><button type="button" class="icon-button" id="close-day-agenda" aria-label="Fechar tarefas do dia">×</button></div><div id="day-agenda-items"></div><div class="dialog-actions"><button type="button" class="button secondary" id="add-day-content">Adicionar conteúdo neste dia</button><button type="button" class="button" id="done-day-agenda">Fechar lista</button></div></dialog>
   </div>
   <div id="toast" role="status" class="toast"></div>
   <noscript>Ative o JavaScript para usar o Sistema Social Media SMW.</noscript>

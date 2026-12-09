@@ -35,3 +35,5 @@ Avisos entram no checklist na data marcada, sem cópias nem gravações automát
 Tarefas, checklist e avisos podem ser gerais ou vinculados a um perfil de Instagram/TikTok; a agenda usa a data marcada, e não o mês de referência. Preservar anexos e links opcionais quando um aviso aparece no checklist. O alerta de atrasos é condicional e abre a lista com a primeira pendência em foco.
 
 O checklist da página inicial mostra todas as tarefas do dia, sem limite de itens, sem rolagem interna e sem exigir navegação para outra aba. A lista e a página crescem conforme as tarefas são adicionadas, conforme pedido posterior do usuário.
+
+A agenda mantém células com altura fixa e títulos em uma linha com reticências. Acima de três itens no dia, mostrar dois e um botão destacado para a lista completa, preservando edição, anexos e data de inclusão.
