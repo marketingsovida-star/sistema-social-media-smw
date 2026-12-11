@@ -1,0 +1,8 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createDeviceStorage,SESSION_KEY,REMEMBER_KEY} from '../session.js';
+const memory=()=>{const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};};
+test('sem lembrar, sessão fica apenas na aba e não sobrevive a um novo navegador',()=>{const local=memory(),temporary=memory(),s=createDeviceStorage(local,temporary);s.choose(false);s.setItem(SESSION_KEY,'session');assert.equal(local.getItem(SESSION_KEY),null);assert.equal(s.getItem(SESSION_KEY),'session');assert.equal(createDeviceStorage(local,memory()).getItem(SESSION_KEY),null);});
+test('lembrar mantém sessão e desmarcar remove a cópia persistente',()=>{const local=memory(),temporary=memory(),s=createDeviceStorage(local,temporary);s.choose(true);s.setItem(SESSION_KEY,'session');assert.equal(createDeviceStorage(local,memory()).getItem(SESSION_KEY),'session');s.choose(false);assert.equal(local.getItem(SESSION_KEY),null);assert.equal(temporary.getItem(SESSION_KEY),'session');assert.equal(local.getItem(REMEMBER_KEY),'no');});
+test('sair remove a sessão de ambos os armazenamentos',()=>{const local=memory(),temporary=memory(),s=createDeviceStorage(local,temporary);local.setItem(SESSION_KEY,'old');temporary.setItem(SESSION_KEY,'new');s.removeItem(SESSION_KEY);assert.equal(local.getItem(SESSION_KEY),null);assert.equal(temporary.getItem(SESSION_KEY),null);});
+test('preserva o dispositivo já lembrado na versão anterior',()=>{const local=memory(),temporary=memory();local.setItem(SESSION_KEY,'existing');const s=createDeviceStorage(local,temporary);assert.equal(s.remember,true);assert.equal(s.getItem(SESSION_KEY),'existing');});

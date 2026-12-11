@@ -1,8 +1,10 @@
 import { createClient } from './vendor/supabase.js?v=2.120.0';
+import {createDeviceStorage} from './session.js?v=20261211-areas1';
+export const deviceStorage=createDeviceStorage(localStorage,sessionStorage);
 
 // Public project configuration. Permissions are enforced by the database, not this key.
 export const cloud = createClient('https://tdkxexkctpswzoyagqcj.supabase.co', 'sb_publishable_j-rKJIPGPTd1-JXyhnPH1A_X1b2JHj0', {
-  auth: { storageKey:'smw-account-session-v1', persistSession:true, autoRefreshToken:true, detectSessionInUrl:false }
+  auth: { storageKey:'smw-account-session-v1', storage:deviceStorage, persistSession:true, autoRefreshToken:true, detectSessionInUrl:false }
 });
 
 // The login ID is entered by the user. Neither the ID nor its expected value is stored in source.

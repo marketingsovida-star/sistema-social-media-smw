@@ -1,4 +1,12 @@
-# Sistema Social Media SMW
+# Sistema SMW — Social Media e Suporte
+
+Entrada única com seleção da área antes do login. A área Social Media permanece na raiz e a área Suporte fica em `suporte/`, no mesmo site. As contas têm permissões separadas no banco; uma conta de uma área não lê nem altera os dados da outra.
+
+O campo aceita o ID original do social media ou o e-mail do acesso autorizado para o suporte. Depois de validar a senha, o sistema indica “área errada” quando a conta pertence à outra área. “Lembrar dispositivo” mantém a sessão entre acessos; desmarcado, a sessão fica apenas na aba. O botão Sair fica na base da lateral, abaixo do perfil, e encerra a sessão local.
+
+O suporte inclui tarefas, lembretes, agenda, expedição, atendimentos, histórico e anexos privados. Tabelas `support_members` / `support_records` e bucket `support-files` são separados das tabelas e arquivos do social media. A função de IA está publicada, mas depende de chave e modelo cadastrados no servidor; a interface verifica a conexão real. Não há integração automática com transportadoras.
+
+Validação das permissões e sessões: consulte `VERIFICACAO-AREAS.md`. Não existem credenciais ou dados de clientes neste repositório.
 
 Painel compacto para a rotina de redes sociais, com login e planejamento sincronizado entre aparelhos. Interface publicada no GitHub Pages; autenticação, dados e anexos privados no projeto Supabase exclusivo deste sistema.
 
@@ -14,7 +22,7 @@ Painel compacto para a rotina de redes sociais, com login e planejamento sincron
 
 ## Acesso e dados
 
-O ID e a senha não são definidos no código. O ID digitado é convertido em um identificador interno para o Supabase Auth, que verifica a senha. A conta autorizada é cadastrada no servidor; não existe botão de cadastro público no painel. O acesso aos dados depende também da associação habilitada em smw_members, que o usuário do aplicativo não pode criar ou alterar.
+O ID e a senha não são definidos no código. Um ID digitado é convertido em um identificador interno para o Supabase Auth; e-mails são verificados diretamente. A conta autorizada é cadastrada no servidor; não existe botão de cadastro público no painel. O acesso depende da associação habilitada em smw_members (social media) ou support_members (suporte), que o usuário do aplicativo não pode criar ou alterar.
 
 O banco usa Row Level Security em todas as tabelas. Os anexos ficam em um bucket privado, com acesso restrito ao proprietário autorizado. A configuração pública do projeto em cloud.js não é uma senha nem uma chave administrativa. Não colocar chaves secretas, service_role, senhas ou IDs reais de acesso neste repositório.
 

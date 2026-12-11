@@ -1,4 +1,5 @@
-import { cloud, loginEmail, AccountStore } from './cloud.js?v=20261209-agenda1';
+import { cloud, deviceStorage, AccountStore } from './cloud.js?v=20261211-areas1';
+import {signInArea,requireArea,AREA_NAMES} from './access.js?v=20261211-areas1';
 import { routineDayKey, completeOnDay, checklistItemsForDay, isRoutineItem, routineOccursOnDay, profileRoutineItemsForMonth, isOverdue, overdueItems, calendarItemsForDay } from './routine.js?v=20261209-agenda1';
 'use strict';
 const $ = (s, root = document) => root.querySelector(s);
@@ -289,7 +290,7 @@ function lockAccount() {
   $('#editor').close();$('#confirm-dialog').close();$('#day-agenda').close();$('#day-agenda-items').replaceChildren();dayAgendaDate=null;$('#main').replaceChildren();setMenu(false);
   $('#app-view').hidden=true;$('#login-view').hidden=false;$('#login-button').disabled=false;$('#login-button').textContent='Entrar na conta';
   $('#login-password').type='password';$('#show-password').textContent='Mostrar';$('#show-password').setAttribute('aria-label','Mostrar senha');$('#show-password').setAttribute('aria-pressed','false');
-  document.title='Sistema Social Media SMW';
+  document.title='SMW — Escolha sua área';
 }
 async function refreshFromCloud(manual=false) {
   // Date-based views must also update at midnight when the stored data has not changed.
@@ -325,6 +326,7 @@ async function migrateLegacyData() {
   }catch(error){for(const id of uploaded)await deleteFile(id).catch(()=>{});throw error;}
 }
 async function enterAccount() {
+  await requireArea('social');
   await account.authorize();const next=await account.read();
   if(!validState(next))throw Error('Não foi possível carregar os dados da conta.');
   state=next;authenticated=true;
@@ -335,21 +337,26 @@ async function enterAccount() {
 }
 async function initializeAuthentication() {
   cloud.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT')lockAccount();});
-  try {const {data:{session}}=await cloud.auth.getSession();if(session)await enterAccount();else lockAccount();}
+  $('#remember-device').checked=deviceStorage.remember;
+  const requested=new URLSearchParams(location.search).get('area');
+  const previous=localStorage.getItem('smw-last-area');$('#login-area').value=AREA_NAMES[requested]?requested:AREA_NAMES[previous]?previous:'social';
+  updateLoginArea();
+  try {const {data:{session}}=await cloud.auth.getSession();if(session)await enterSelectedArea();else lockAccount();}
   catch(error){lockAccount();$('#login-error').textContent=error.message;}
 }
 $('#login-form').addEventListener('submit',async event=>{
   event.preventDefault();if(signingIn)return;signingIn=true;$('#login-error').textContent='';$('#login-button').disabled=true;$('#login-button').textContent='Entrando…';
   try {
-    const email=await loginEmail($('#login-id').value),password=$('#login-password').value;
-    const {error}=await cloud.auth.signInWithPassword({email,password});
-    if(error)throw Error(error.status===429?'Muitas tentativas. Aguarde um pouco antes de tentar novamente.':'ID ou senha incorretos. Confira os dados e tente novamente.');
-    await enterAccount();
+    await signInArea({identifier:$('#login-id').value.trim(),password:$('#login-password').value,area:$('#login-area').value,remember:$('#remember-device').checked});
+    await enterSelectedArea();
   }catch(error){lockAccount();$('#login-error').textContent=error.message;}
-  finally{signingIn=false;$('#login-button').disabled=false;$('#login-button').textContent='Entrar na conta';}
+  finally{signingIn=false;$('#login-password').value='';$('#login-button').disabled=false;$('#login-button').textContent='Entrar na conta';}
 });
+function updateLoginArea(){document.documentElement.dataset.loginArea=$('#login-area').value;$('#login-area-note').textContent=$('#login-area').value==='support'?'Atendimentos, expedição de pedidos e rotina do suporte.':'Perfis, planejamento de conteúdo e rotina das redes sociais.';$('#login-error').textContent='';}
+async function enterSelectedArea(){const area=$('#login-area').value;await requireArea(area);localStorage.setItem('smw-last-area',area);if(area==='support'){location.replace(new URL('./suporte/',location.href).href);return;}await enterAccount();}
+$('#login-area').addEventListener('change',async()=>{updateLoginArea();const {data:{session}}=await cloud.auth.getSession();if(session)try{await enterSelectedArea();}catch(error){$('#login-error').textContent=error.message;}});
 $('#show-password').onclick=()=>{const field=$('#login-password'),show=field.type==='password';field.type=show?'text':'password';$('#show-password').textContent=show?'Ocultar':'Mostrar';$('#show-password').setAttribute('aria-label',show?'Ocultar senha':'Mostrar senha');$('#show-password').setAttribute('aria-pressed',String(show));};
-$('#logout-button').onclick=async()=>{if(account.writing){toast('Aguarde o salvamento antes de sair.');return;}await cloud.auth.signOut({scope:'local'});lockAccount();$('#login-id').value='';$('#login-password').value='';};
+$('#logout-button').onclick=async()=>{if(account.writing){toast('Aguarde o salvamento antes de sair.');return;}const {error}=await cloud.auth.signOut({scope:'local'});if(error){toast('Não foi possível sair. Tente novamente.');return;}lockAccount();$('#login-id').value='';$('#login-password').value='';};
 $('#refresh-data').onclick=()=>refreshFromCloud(true);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshFromCloud();});
 window.addEventListener('online',()=>refreshFromCloud());
